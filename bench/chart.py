@@ -13,9 +13,9 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ARMS = [  # (csv arm, label, is_rust)
-    ("pytorch", "PyTorch (upstream, 2 threads)", False),
-    ("rust_neon", "pixel-omni-rs, NEON (default)", True),
-    ("rust_accelerate", "pixel-omni-rs + Accelerate GEMM", True),
+    ("pytorch_demo", "PyTorch demo (upstream, 2 threads)", False),
+    ("rust_demo", "pixel-omni-rs demo, NEON (default)", True),
+    ("rust_accel_demo", "pixel-omni-rs demo + Accelerate GEMM", True),
 ]
 THEMES = {
     # Python blue (#3776AB) for PyTorch, Rust orange (#F74C00) for the port.
@@ -35,7 +35,7 @@ def medians(path):
             continue  # e.g. no Accelerate arm off macOS
         out[arm] = (statistics.median(float(r["real"]) for r in rs),
                     statistics.median(float(r["user"]) + float(r["sys"]) for r in rs), len(rs))
-    if "pytorch" not in out:
+    if "pytorch_demo" not in out:
         raise SystemExit("results need the pytorch baseline rows")
     return out
 
@@ -54,12 +54,12 @@ def render(m, theme, subtitle):
     W, label_w, panel_w, gap = 940, 250, 230, 40
     bar_h, row_h, top = 20, 34, 92
     H = top + row_h * len(arms) + 46
-    base = m["pytorch"]
+    base = m["pytorch_demo"]
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
          f'font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" '
-         f'aria-label="pixel-omni-rs vs PyTorch: median wall-clock and CPU seconds per arm">',
+         f'aria-label="pixel-omni-rs vs PyTorch: median demo-training wall-clock and CPU seconds per arm">',
          f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/>',
-         f'<text x="20" y="30" font-size="17" font-weight="600" fill="{t["ink"]}">PixelOmni throughput bench: two corpora (Python code / Japanese+English)</text>',
+         f'<text x="20" y="30" font-size="17" font-weight="600" fill="{t["ink"]}">PixelOmni demo: 400-step training run (273,859 params, seed 42)</text>',
          f'<text x="20" y="52" font-size="12.5" fill="{t["ink2"]}">{escape(subtitle)}</text>']
     for pi, (title, idx) in enumerate((("Wall-clock seconds", 0), ("CPU seconds (user + sys)", 1))):
         x0 = 20 + label_w + pi * (panel_w + gap + 60)
@@ -72,9 +72,10 @@ def render(m, theme, subtitle):
         for ai, (arm, label, rust) in enumerate(arms):
             y = top + ai * row_h
             v = m[arm][idx]
-            w = panel_w * v / vmax
-            speed = base[idx] / v
-            note = "baseline" if arm == "pytorch" else f"{speed:.2f}× vs PyTorch"
+            # py rows carry wall-only training_seconds (user/sys 0) — bar ~0
+            w = (panel_w * v / vmax) if (v or idx == 0) else 0.0
+            speed = base[idx] / v if v else 0.0
+            note = "baseline" if arm == "pytorch_demo" else f"{speed:.2f}× vs PyTorch"
             if pi == 0:
                 o.append(f'<text x="{x0 - 12}" y="{y + bar_h / 2 + 4.5}" font-size="12.5" fill="{t["ink"]}" text-anchor="end">{escape(label)}</text>')
             o.append(f'<g><title>{escape(label)}: {v:.2f} s median ({note}, n={m[arm][2]})</title>'
@@ -82,7 +83,7 @@ def render(m, theme, subtitle):
                            edge=t["rust_edge"] if rust else None) + "</g>")
             val = f"{v:.1f}s"
             o.append(f'<text x="{x0 + w + 6:.1f}" y="{y + bar_h / 2 + 4.5}" font-size="12" fill="{t["ink"]}">{val}</text>')
-            if arm != "pytorch":
+            if arm != "pytorch_demo" and speed:
                 rx = x0 + w + 6 + len(val) * 7.2 + 8
                 o.append(f'<text x="{rx:.1f}" y="{y + bar_h / 2 + 4.5}" font-size="11.5" fill="{t["ink2"]}">{speed:.2f}×</text>')
     o.append(f'<text x="20" y="{H - 12}" font-size="11" fill="{t["ink2"]}">Median of interleaved runs. × = PyTorch time ÷ arm time (above 1 = faster). Raw rows: bench/results.csv</text>')

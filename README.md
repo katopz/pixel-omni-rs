@@ -96,21 +96,14 @@ every paired round on every lane).
 
 (`pixel wins 11/11` on every lane — every paired round.)
 
-## Wall-clock vs upstream PyTorch CPU
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="bench/chart-dark.svg">
-  <img alt="Median wall-clock and CPU seconds for PyTorch and the two pixel-omni-rs arms on an Apple M3 Max" src="bench/chart-light.svg">
-</picture>
+## Per-lane throughput vs upstream PyTorch CPU
 
 Reproduce with `bench/run.sh` (clones upstream at the pinned commit, builds a
 uv venv, rotates three arms — PyTorch / Rust portable / Rust
 `PIXEL_GEMM=accelerate` — and prints the per-lane table from medians across
-runs). `WALL=1 bench/run.sh N` instead times whole runs (all lanes, both
-corpora) under `/usr/bin/time` and renders the chart + `bench/results.csv`.
-The PyTorch side is upstream's own `benchmarks/throughput.py` run __unmodified__;
-same box, same corpora (the Python-corpus file is byte-identical on both
-sides), same lanes, same 2-thread posture, fp32.
+runs). The PyTorch side is upstream's own `benchmarks/throughput.py` run
+__unmodified__; same box, same corpora (the Python-corpus file is
+byte-identical on both sides), same lanes, same 2-thread posture, fp32.
 
 | corpus | lane | rust portable | rust + accelerate | PyTorch CPU | accel / py |
 | --- | --- | --- | --- | --- | --- |
@@ -121,17 +114,17 @@ sides), same lanes, same 2-thread posture, fp32.
 | Japanese+English | score | 1.19 MB/s | 2.81 MB/s | 2.90 MB/s | 0.97× |
 | Japanese+English | train | 372 KB/s | 919 KB/s | 701 KB/s | __1.31×__ |
 
-Whole-run wall-clock and CPU seconds (chart above): PyTorch 4.90 s /
-6.6 CPU-s, the port + accelerate 18.7 s / 18.9 CPU-s, portable NEON 29.4 s /
-32.7 CPU-s. Note these are whole-run totals for the full bench — PyTorch's
-run is shorter overall because its model-math advantage dominates even
-though its pack lane is 20× slower; per-lane throughput is the fair
-comparison, and the table above is the like-for-like view. Raw rows:
-[`bench/results.csv`](bench/results.csv), PyTorch-side JSON:
-[`bench/throughput_m3max.json`](bench/throughput_m3max.json), charts:
-`bench/chart.py`.
+__Why there is no whole-bench wall-clock chart:__ the bench's timed lanes
+include each side's TOKENIZER-BASELINE arm, and those are different
+tokenizers — Hugging Face `tokenizers` (native, fast) on the PyTorch side,
+this repo's dependency-free byte-level BPE on the Rust side. A whole-run
+total therefore mostly measures the baselines against each other (on this
+box ~23 of the Rust run's 29 s were its own BPE baseline lanes), not the
+pixel model. The like-for-like units are the per-lane table above and the
+demo run below — never the bench totals. Raw rows of that mixed measurement
+(labeled, not a head-to-head): [`bench/results.csv`](bench/results.csv).
 
-The honest reading:
+The honest reading (per-lane):
 
 - __Packing is where the format wins__ — 20–22× over PyTorch CPU. The Rust
   pack lane is pure input conversion (no model math), and byte-parallel
@@ -153,8 +146,32 @@ The honest reading:
   3.12.11, Apple M3 Max, threads 2. Box state during the window: AC power,
   High Power Mode, load 3.2–4.5, ANE idle. For reference, upstream's own
   committed demo record (`benchmarks/results/omni2text.json`, Windows/Intel,
-  torch 2.14 CPU) reports 8.66 s for the 400-step demo training this repo
-  reproduces in ~2.1 s — different silicon, so indicative only.
+  torch 2.14 CPU) reports 8.66 s for the same 400-step demo — different
+  silicon, so indicative only (see the demo head-to-head below).
+
+## Demo head-to-head — the 400-step training run
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/chart-dark.svg">
+  <img alt="Median demo-training wall-clock and CPU seconds for PyTorch and the two pixel-omni-rs arms on an Apple M3 Max" src="bench/chart-light.svg">
+</picture>
+
+The model itself, whole-program: upstream's own `examples/omni_demo.py` run
+__unmodified__ (seed 42, cpu, the script's own `torch.set_num_threads(2)`;
+the py bar is the script's `training_seconds` — the training loop only,
+excluding interpreter start and evals) against this port's `demo` (same 400
+steps, same task structure, timed whole under `/usr/bin/time`; 3 interleaved
+rounds, medians, Apple M3 Max). Reproduce: `bench/demo_time.sh <round>`.
+
+| arm | demo training (median) | vs PyTorch |
+| --- | --- | --- |
+| PyTorch 2.15.0 CPU (upstream script, unmodified) | 3.74 s | — |
+| pixel-omni-rs, NEON (default) | 2.38 s | __1.57×__ |
+| pixel-omni-rs, `PIXEL_GEMM=accelerate` | 0.94 s | __3.98×__ |
+
+(The same run on upstream's own committed Windows/Intel record is 8.66 s —
+different silicon, indicative only. Raw rows:
+[`bench/demo_results.csv`](bench/demo_results.csv).)
 
 ## Run it
 
@@ -163,7 +180,8 @@ cargo run --release -- demo                       # the 400-step demo → omni-d
 cargo run --release -- ask --model omni-demo --text "A42"   # → prints "A"
 cargo run --release -- train --data train.jsonl --output ckpt   # JSONL lane (text parts)
 cargo run --release -- bench
-sh bench/run.sh          # head-to-head vs upstream PyTorch CPU (see section below)
+sh bench/run.sh          # per-lane head-to-head vs upstream PyTorch (needs git + uv)
+sh bench/demo_time.sh 1  # one round of the demo-training head-to-head (see section below)
 ```
 
 The JSONL train lane accepts `{"inputs":[{"text":"..."}], "target":"..."}` rows
