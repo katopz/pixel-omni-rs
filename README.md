@@ -85,6 +85,14 @@ published numbers — they measure this port's Rust BPE baseline, on an Apple
 M3 Max with 2 threads. The transferable claim is the ordering (packing wins
 every paired round on every lane).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/bpe-dark.svg">
+  <img alt="Throughput per lane and corpus for pixel-omni-rs and the repo's byte-level BPE baseline on a log scale; pixel packing is 22-331x faster" src="bench/bpe-light.svg">
+</picture>
+
+Chart data: [`bench/bpe_results.csv`](bench/bpe_results.csv) (the table below);
+re-render with `python3 bench/bpe_chart.py bench/bpe_results.csv bench "<your machine>"`.
+
 | corpus | lane | pixel-omni-rs | BPE baseline | speedup |
 | --- | --- | --- | --- | --- |
 | Python code | pack | 10.9 GB/s | 33 MB/s | __331×__ |
@@ -95,6 +103,9 @@ every paired round on every lane).
 | Japanese+English | train | 375 KB/s | 11 KB/s | __35×__ |
 
 (`pixel wins 11/11` on every lane — every paired round.)
+Measured at `e075ea7`, before the optimization pass in `282fb13` (batch
+sharding + NEON masked softmax), which raises the pixel score and train lanes;
+the pack lane does no model math and is unaffected.
 
 ## Per-lane throughput vs upstream PyTorch CPU
 
