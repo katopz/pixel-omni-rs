@@ -2,3 +2,4 @@
 /.raw/
 omni-demo/
 *.pomni
+__pycache__/
