@@ -1,0 +1,28 @@
+[package]
+name = "pixel-omni-rs"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Zero-dependency Rust port of Summer110622/PixelOmni: UTF-8 text from text, images, audio and video without a tokenizer"
+repository = "https://github.com/katopz/pixel-omni-rs"
+rust-version = "1.88"
+publish = false
+
+[lib]
+name = "pixel_omni_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pixel-omni"
+path = "src/main.rs"
+
+[features]
+# PIXEL_GEMM=metal arm (macOS): MPS GEMMs via a small ObjC shim built by
+# build.rs with xcrun clang. Off by default: the crate stays zero-dependency.
+metal = []
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
