@@ -96,6 +96,49 @@ every paired round on every lane).
 
 (`pixel wins 11/11` on every lane — every paired round.)
 
+## Wall-clock vs upstream PyTorch CPU
+
+Reproduce with `bench/run.sh` (clones upstream at the pinned commit, builds a
+uv venv, rotates three arms — PyTorch / Rust portable / Rust
+`PIXEL_GEMM=accelerate` — and prints this table from medians across runs).
+The PyTorch side is upstream's own `benchmarks/throughput.py` run __unmodified__;
+same box, same corpora (the Python-corpus file is byte-identical on both
+sides), same lanes, same 2-thread posture, fp32.
+
+| corpus | lane | rust portable | rust + accelerate | PyTorch CPU | accel / py |
+| --- | --- | --- | --- | --- | --- |
+| Python code | pack | 10.92 GB/s | 10.94 GB/s | 546.70 MB/s | __20.0×__ |
+| Python code | score | 1.19 MB/s | 2.76 MB/s | 2.84 MB/s | 0.97× |
+| Python code | train | 375 KB/s | 904 KB/s | 704 KB/s | __1.28×__ |
+| Japanese+English | pack | 11.34 GB/s | 11.22 GB/s | 515.47 MB/s | __21.8×__ |
+| Japanese+English | score | 1.19 MB/s | 2.81 MB/s | 2.90 MB/s | 0.97× |
+| Japanese+English | train | 372 KB/s | 919 KB/s | 701 KB/s | __1.31×__ |
+
+The honest reading:
+
+- __Packing is where the format wins__ — 20–22× over PyTorch CPU. The Rust
+  pack lane is pure input conversion (no model math), and byte-parallel
+  packing is exactly what this format exists for.
+- __Model math needs the system BLAS.__ The hand-written NEON kernels win the
+  packing lane but lose the forward/backward to PyTorch's BLAS-backed CPU
+  kernels (portable score is 0.41–0.42×, train 0.53× of PyTorch). Flipping
+  `PIXEL_GEMM=accelerate` (Accelerate `cblas_sgemm` — the same BLAS PyTorch's
+  macOS wheels call) puts score at parity (0.97×) and train ahead
+  (1.28–1.31×, where PyTorch additionally pays its conversion step inside the
+  train lane). Both arms are shipped; pick per deployment: the portable path
+  for zero dependencies, `PIXEL_GEMM=accelerate` on macOS when model-math
+  throughput matters.
+- __Small print:__ medians across 3 process-level runs per arm (each run is
+  the upstream 11-paired-round methodology; arms rotated per run so box-state
+  drift hits all arms equally); separate processes share the box, not the
+  allocator; `score` compares the port's prepacked forward+loss against
+  upstream's `cached_score` lane (same semantics); PyTorch 2.15.0, Python
+  3.12.11, Apple M3 Max, threads 2. Box state during the window: AC power,
+  High Power Mode, load 3.2–4.5, ANE idle. For reference, upstream's own
+  committed demo record (`benchmarks/results/omni2text.json`, Windows/Intel,
+  torch 2.14 CPU) reports 8.66 s for the 400-step demo training this repo
+  reproduces in ~2.1 s — different silicon, so indicative only.
+
 ## Run it
 
 ```sh
@@ -103,6 +146,7 @@ cargo run --release -- demo                       # the 400-step demo → omni-d
 cargo run --release -- ask --model omni-demo --text "A42"   # → prints "A"
 cargo run --release -- train --data train.jsonl --output ckpt   # JSONL lane (text parts)
 cargo run --release -- bench
+sh bench/run.sh          # head-to-head vs upstream PyTorch CPU (see section below)
 ```
 
 The JSONL train lane accepts `{"inputs":[{"text":"..."}], "target":"..."}` rows
