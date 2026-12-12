@@ -255,7 +255,7 @@ pub fn stack_forward(
         gemm_nt(&n1, &p[qkvwi..qkvwi + 3 * h * h], m, h, 3 * h, &mut qkv, th);
         let mut probs = vec![0.0f32; b * heads * t * t];
         let mut attn = vec![0.0f32; m * h];
-        let sq = (dh as f32).sqrt();
+        let inv_sq = 1.0 / (dh as f32).sqrt();
         let tp = t.div_ceil(4) * 4;
         // attention as small GEMMs + vector softmax (order-changing pass:
         // S = Q·K\u{1d40} tiles, the per-key axpy chain is gone; sb is zeroed past
@@ -278,8 +278,8 @@ pub fn stack_forward(
                 gemm_nn(&qb, &kt, t, dh, tp, &mut sb, 1);
                 for pp in 0..t {
                     let srow = &mut sb[pp * tp..pp * tp + tp];
-                    for s in srow.iter_mut() {
-                        *s /= sq;
+                    for s in srow[..pp + 1].iter_mut() {
+                        *s *= inv_sq;
                     }
                     softmax_row(&mut srow[..pp + 1]);
                     for z in srow[pp + 1..].iter_mut() {

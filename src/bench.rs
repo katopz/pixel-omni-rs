@@ -31,8 +31,8 @@ fn corpus_pairs(text: &str) -> (Vec<String>, Vec<String>) {
         }
         unreachable!();
     };
-    let mut source = Vec::new();
-    let mut target = Vec::new();
+    let mut source = Vec::with_capacity(BATCH);
+    let mut target = Vec::with_capacity(BATCH);
     for _ in 0..BATCH {
         source.push(take(&mut remaining, SOURCE_BYTES));
         target.push(take(&mut remaining, TARGET_BYTES));
@@ -280,8 +280,7 @@ pub fn run() -> Result<(), String> {
             assert!(loss.is_finite());
         };
         let mut pixel_score = || {
-            let fwd = pixel.forward(&px_batch.source_values, &px_batch.source_metadata, px_batch.batch, px_batch.positions, Some(&px_labels));
-            let (loss, _dlg) = pixel.loss(&fwd, &px_labels, px_batch.batch, false);
+            let loss = pixel.score(&px_batch.source_values, &px_batch.source_metadata, px_batch.batch, px_batch.positions, &px_labels);
             assert!(loss.is_finite());
         };
         let _ = &mem_dec;

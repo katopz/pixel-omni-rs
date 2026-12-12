@@ -25,6 +25,7 @@ pub mod model;
 pub mod omni;
 pub mod omni_bwd;
 pub mod processor;
+pub mod shard;
 pub mod train;
 pub mod utf8;
 
@@ -46,9 +47,17 @@ pub fn ph_add(a: &AtomicU64, t0: Instant) {
 /// Worker threads for the GEMM batch sharding (THREADS env, default 2 —
 /// the upstream benchmark posture).
 pub fn threads() -> usize {
-    std::env::var("THREADS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .filter(|&t| t >= 1)
-        .unwrap_or(2)
+    // a batch-shard worker already owns its core: nested GEMMs stay serial
+    if shard::in_shard() {
+        return 1;
+    }
+    // read once: this sits on every GEMM call, and env::var allocates + locks
+    static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *THREADS.get_or_init(|| {
+        std::env::var("THREADS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .filter(|&t| t >= 1)
+            .unwrap_or(2)
+    })
 }

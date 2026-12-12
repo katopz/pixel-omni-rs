@@ -15,7 +15,7 @@
 use crate::data::Rng;
 use crate::gemm::{gemm_nn, gemm_nt};
 use crate::kernels::{
-    argmax_row, bias_rows, gelu_inplace, layernorm_fwd,
+    argmax_row, bias_rows, gelu_inplace, layernorm_fwd, masked_softmax_scaled,
     softmax_row, vadd_slice,
 };
 use crate::model::{
@@ -808,6 +808,25 @@ impl Omni {
     /// Returns `(loss, [dscores_r, dscores_g, dscores_b])` — dscores are
     /// zero-filled when `want_grad` is false.
     pub fn loss(&self, fwd: &OmniFwd, labels: &[i32], b: usize, want_grad: bool) -> (f64, [Vec<f32>; 3]) {
+        let n_valid = count_scored(labels);
+        let inv = if n_valid == 0 { 0.0 } else { 1.0 / n_valid as f32 };
+        let (nats, _, dlg) = self.loss_parts(fwd, labels, b, want_grad, inv);
+        let loss = if n_valid == 0 { 0.0 } else { nats / n_valid as f64 };
+        (loss, dlg)
+    }
+
+    /// The loss pieces for one batch (or batch shard): summed nats, scored-slot
+    /// count, and — with `want_grad` — dlogits already scaled by `inv`, the
+    /// reciprocal of the WHOLE batch's scored-slot count (so per-shard
+    /// gradients sum to the full-batch mean-reduction gradient).
+    pub fn loss_parts(
+        &self,
+        fwd: &OmniFwd,
+        labels: &[i32],
+        b: usize,
+        want_grad: bool,
+        inv: f32,
+    ) -> (f64, usize, [Vec<f32>; 3]) {
         let rows = fwd.t1 * b;
         let mut nats = 0.0f64;
         let mut n_valid = 0usize;
@@ -845,15 +864,30 @@ impl Omni {
         }
         // mean over the valid slots (F.cross_entropy default reduction)
         if want_grad && n_valid > 0 {
-            let inv = 1.0 / n_valid as f32;
             for d in dlg.iter_mut() {
                 for v in d.iter_mut() {
                     *v *= inv;
                 }
             }
         }
-        let loss = if n_valid == 0 { 0.0 } else { nats / n_valid as f64 };
-        (loss, dlg)
+        (nats, n_valid, dlg)
+    }
+
+    /// Mean cross-entropy of a labelled batch (the benchmark's `score` lane:
+    /// forward + loss, no grad), batch-sharded across [`crate::threads`].
+    pub fn score(&self, sv: &[u8], meta: &[i32], b: usize, n: usize, labels: &[i32]) -> f64 {
+        let n_valid = count_scored(labels);
+        if n_valid == 0 {
+            return 0.0;
+        }
+        let (w, t3) = (sv.len() / (b * n), labels.len() / b);
+        let parts = crate::shard::run(&crate::shard::ranges(b, crate::threads()), |lo, hi| {
+            let sb = hi - lo;
+            let lab = &labels[lo * t3..hi * t3];
+            let fwd = self.forward(&sv[lo * n * w..hi * n * w], &meta[lo * n * 4..hi * n * 4], sb, n, Some(lab));
+            self.loss_parts(&fwd, lab, sb, false, 0.0).0
+        });
+        parts.iter().sum::<f64>() / n_valid as f64
     }
 
     /// Generation (upstream `generate_text`): stop at EOS or the last
@@ -965,6 +999,11 @@ impl Omni {
     }
 }
 
+/// Scored label slots (everything but `IGNORE`) — the mean-reduction count.
+pub fn count_scored(labels: &[i32]) -> usize {
+    labels.iter().filter(|&&v| v != IGNORE).count()
+}
+
 /// Upstream label validation: bytes, exactly one EOS, then only IGNORE.
     #[allow(clippy::if_same_then_else)] // deliberate: if_same_then_else flagged here
 pub fn validate_labels(labels: &[i32], b: usize, t: usize) {
@@ -1014,39 +1053,18 @@ pub(crate) fn gather_head_rows(v: &[f32], bi: usize, n: usize, stride: usize, se
     }
 }
 
-/// Masked softmax over a row: max/sum over VALID columns only; masked and
-/// padding columns get probability exactly 0.
-    #[allow(clippy::needless_range_loop)] // deliberate: needless_range_loop flagged here
-pub(crate) fn masked_softmax_row(srow: &mut [f32], mask: &[bool], n: usize, np: usize) {
-    let mut max = f32::NEG_INFINITY;
-    for j in 0..n {
-        if mask[j] && srow[j] > max {
-            max = srow[j];
+/// Per-batch key-validity lanes for [`masked_softmax_scaled`]: `b` rows of
+/// `np` u32 (all-ones = valid key, 0 = masked or padding).
+pub(crate) fn valid_lanes(mask: &[bool], b: usize, n: usize, np: usize) -> Vec<u32> {
+    let mut v = vec![0u32; b * np];
+    for bi in 0..b {
+        for (dst, &ok) in v[bi * np..bi * np + n].iter_mut().zip(&mask[bi * n..(bi + 1) * n]) {
+            *dst = if ok { u32::MAX } else { 0 };
         }
     }
-    if !max.is_finite() {
-        for v in srow.iter_mut() {
-            *v = 0.0;
-        }
-        return;
-    }
-    let mut sum = 0.0f32;
-    for j in 0..n {
-        if mask[j] {
-            let v = (srow[j] - max).exp();
-            srow[j] = v;
-            sum += v;
-        } else {
-            srow[j] = 0.0;
-        }
-    }
-    for j in 0..n {
-        srow[j] /= sum;
-    }
-    for v in srow[n..np].iter_mut() {
-        *v = 0.0;
-    }
+    v
 }
+
 
 fn enc_block_fwd(
     l: &OmniLayout,
@@ -1072,14 +1090,15 @@ fn enc_block_fwd(
     let np = n.div_ceil(4) * 4;
     let mut probs = vec![0.0f32; b * heads * n * n];
     let mut attn = vec![0.0f32; m * h];
-    let sq = (dh as f32).sqrt();
+    let valid = valid_lanes(mask, b, n, np);
+    let inv_sq = 1.0 / (dh as f32).sqrt();
     let mut kt = vec![0.0f32; dh * np];
     let mut qb = vec![0.0f32; n * dh];
     let mut vb = vec![0.0f32; np * dh];
     let mut sb = vec![0.0f32; n * np];
     let mut ob = vec![0.0f32; n * dh];
     for bi in 0..b {
-        let bmask = &mask[bi * n..(bi + 1) * n];
+        let bvalid = &valid[bi * np..(bi + 1) * np];
         for hd in 0..heads {
             let off = hd * dh;
             sb.fill(0.0);
@@ -1090,10 +1109,7 @@ fn enc_block_fwd(
             gemm_nn(&qb, &kt, n, dh, np, &mut sb, 1);
             for pp in 0..n {
                 let srow = &mut sb[pp * np..pp * np + np];
-                for v in srow.iter_mut() {
-                    *v /= sq;
-                }
-                masked_softmax_row(srow, bmask, n, np);
+                masked_softmax_scaled(srow, bvalid, np, inv_sq);
                 let pb = ((bi * heads + hd) * n + pp) * n;
                 probs[pb..pb + n].copy_from_slice(&srow[..n]);
             }
@@ -1165,13 +1181,14 @@ fn cross_attn_fwd(
     let np = n.div_ceil(4) * 4;
     let mut probs = vec![0.0f32; b * heads * tq * n];
     let mut attn_out = vec![0.0f32; b * tq * h];
-    let sq = (dh as f32).sqrt();
+    let valid = valid_lanes(&memory.mask, b, n, np);
+    let inv_sq = 1.0 / (dh as f32).sqrt();
     let mut kt = vec![0.0f32; dh * np];
     let mut vb = vec![0.0f32; np * dh];
     let mut sb = vec![0.0f32; tq * np];
     let mut ob = vec![0.0f32; tq * dh];
     for bi in 0..b {
-        let bmask = &memory.mask[bi * n..(bi + 1) * n];
+        let bvalid = &valid[bi * np..(bi + 1) * np];
         for hd in 0..heads {
             let off = hd * dh;
             sb.fill(0.0);
@@ -1191,10 +1208,7 @@ fn cross_attn_fwd(
             gemm_nn(&qb, &kt, tq, dh, np, &mut sb, 1);
             for pp in 0..tq {
                 let srow = &mut sb[pp * np..pp * np + np];
-                for v in srow.iter_mut() {
-                    *v /= sq;
-                }
-                masked_softmax_row(srow, bmask, n, np);
+                masked_softmax_scaled(srow, bvalid, np, inv_sq);
                 let pb = ((bi * heads + hd) * tq + pp) * n;
                 probs[pb..pb + n].copy_from_slice(&srow[..n]);
             }

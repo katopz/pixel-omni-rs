@@ -3,3 +3,6 @@
 omni-demo/
 *.pomni
 __pycache__/
+
+# cargo refine local state (trajectories, local key) — never commit
+.refine/

@@ -186,7 +186,7 @@ mod tests {
         // tile (0,0) row 0 col 0 = image (0,0) = [0, 1, 2]
         assert_eq!(&tiles[0..3], &[0, 1, 2]);
         // tile (0,0) row 0 col 1 = image (0,1) = [3, 4, 5]... wait: v index (0*16+1)*3 = 3 -> [3,4,5]? but v%256: 3,4,5. Hmm the upstream test asserted values[6,:6] for audio; for the image the first patch starts [0,0,1] (v=0,1,2 -> 0,1,2%256). Let me just check tile(0,1) row 0 col 0 = image (0,8) = bytes 8*3=24..27 -> [24,25,26]
-        let tile1 = 1 * 8 * 8 * 3;
+        let tile1 = 8 * 8 * 3;
         assert_eq!(&tiles[tile1..tile1 + 3], &[24, 25, 26]);
         // tile (1,0) row 0 col 0 = image (8,0) = bytes 8*16*3=384.. -> [128,129,130]
         let tile2 = 2 * 8 * 8 * 3;

@@ -55,10 +55,8 @@ impl Trainer {
 
     /// One update on a processed batch. Returns the loss.
     pub fn train_batch(&mut self, sv: &[u8], meta: &[i32], labels: &[i32], b: usize, n: usize) -> f64 {
-        let fwd = self.model.forward(sv, meta, b, n, Some(labels));
-        let (loss, dlg) = self.model.loss(&fwd, labels, b, true);
+        let (loss, mut g_dec, mut g_om) = batch_grads(&self.model, sv, meta, labels, b, n, crate::threads());
         assert!(loss.is_finite(), "non-finite loss");
-        let (mut g_dec, mut g_om) = omni_bwd::backward(&self.model, &fwd, meta, dlg, crate::threads());
         // global grad clipping over both vectors
         let mut sq = 0.0f64;
         for g in g_dec.iter().chain(g_om.iter()) {
@@ -80,6 +78,42 @@ impl Trainer {
         adamw_step(&mut self.model.om, &g_om, &mut self.m_om, &mut self.v_om, self.step, lr);
         loss
     }
+}
+
+/// Mean loss + full-batch gradients `(loss, g_dec, g_om)`, batch-sharded over
+/// `threads` workers (see [`crate::shard`]): each shard runs forward, loss and
+/// backward on its rows with dlogits scaled by the WHOLE batch's scored-slot
+/// count, and the shard gradients are summed in shard order.
+pub fn batch_grads(
+    model: &Omni,
+    sv: &[u8],
+    meta: &[i32],
+    labels: &[i32],
+    b: usize,
+    n: usize,
+    threads: usize,
+) -> (f64, Vec<f32>, Vec<f32>) {
+    let n_valid = crate::omni::count_scored(labels);
+    let inv = if n_valid == 0 { 0.0 } else { 1.0 / n_valid as f32 };
+    let (w, t3) = (sv.len() / (b * n), labels.len() / b);
+    let ranges = crate::shard::ranges(b, threads);
+    let mut parts = crate::shard::run(&ranges, |lo, hi| {
+        let sb = hi - lo;
+        let (lab, mt) = (&labels[lo * t3..hi * t3], &meta[lo * n * 4..hi * n * 4]);
+        let fwd = model.forward(&sv[lo * n * w..hi * n * w], mt, sb, n, Some(lab));
+        let (nats, _, dlg) = model.loss_parts(&fwd, lab, sb, true, inv);
+        let (g_dec, g_om) = omni_bwd::backward(model, &fwd, mt, dlg, crate::threads());
+        (nats, g_dec, g_om)
+    })
+    .into_iter();
+    let (mut nats, mut g_dec, mut g_om) = parts.next().expect("at least one shard");
+    for (n2, gd, go) in parts {
+        nats += n2;
+        crate::kernels::vadd_slice(&mut g_dec, &gd);
+        crate::kernels::vadd_slice(&mut g_om, &go);
+    }
+    let loss = if n_valid == 0 { 0.0 } else { nats / n_valid as f64 };
+    (loss, g_dec, g_om)
 }
 
 // ───────── synthetic demo data (upstream `cases`) ─────────
@@ -165,6 +199,7 @@ pub fn cases(seed: u64, test: bool) -> Vec<(&'static str, Vec<Part>, String)> {
             }
         }
     }
+    rows.shrink_to_fit();
     rows
 }
 

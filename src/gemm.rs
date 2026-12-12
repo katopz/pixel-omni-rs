@@ -40,10 +40,32 @@ use std::arch::aarch64::*;
     }
 }
 
+/// Pack the 16-column blocks of W[N,K] k-major for [`nt_block`]:
+/// `wpf[(j*k + kk)*16 + cc] = w[(j*16 + cc)*k + kk]`. Done ONCE per GEMM call
+/// and shared read-only by every worker (each worker used to re-pack all of W).
 #[cfg(target_arch = "aarch64")]
+pub fn pack_nt16(w: &[f32], k: usize, n: usize) -> Vec<f32> {
+    let nb = n / 16;
+    let mut wpf = vec![0.0f32; nb * k * 16];
+    for j in 0..nb {
+        // row-wise walk: each W row is read contiguously, scattered 16-strided
+        for cc in 0..16 {
+            let wr = &w[(j * 16 + cc) * k..(j * 16 + cc + 1) * k];
+            let dst = &mut wpf[j * k * 16..(j + 1) * k * 16];
+            for (kk, &v) in wr.iter().enumerate() {
+                dst[kk * 16 + cc] = v;
+            }
+        }
+    }
+    wpf
+}
+
+#[cfg(target_arch = "aarch64")]
+#[allow(clippy::too_many_arguments)] // kernel signature: the packed W rides beside its source
 pub fn nt_block(
     a: &[f32],
     w: &[f32],
+    wpf: &[f32],
     m0: usize,
     m1: usize,
     k: usize,
@@ -57,14 +79,7 @@ pub fn nt_block(
     // (L2-sized) once per 16-column block. Per-element kk order unchanged.
     let nb = n / 16;
     let groups = (m1 - m0) / 4;
-    let mut wpf = vec![0.0f32; nb * k * 16];
-    for j in 0..nb {
-        for kk in 0..k {
-            for cc in 0..16 {
-                wpf[(j * k + kk) * 16 + cc] = w[(j * 16 + cc) * k + kk];
-            }
-        }
-    }
+    debug_assert_eq!(wpf.len(), nb * k * 16);
     let mut ag = vec![0.0f32; k * 4];
     for g in 0..groups {
         let mm = m0 + g * 4;
@@ -161,9 +176,11 @@ pub fn nt_block(
 }
 
 #[cfg(not(target_arch = "aarch64"))]
+#[allow(clippy::too_many_arguments)] // same signature as the aarch64 kernel
 pub fn nt_block(
     a: &[f32],
     w: &[f32],
+    _wpf: &[f32],
     m0: usize,
     m1: usize,
     k: usize,
@@ -192,20 +209,45 @@ pub fn gemm_nt(a: &[f32], w: &[f32], m: usize, k: usize, n: usize, c: &mut [f32]
     if ext::sgemm(false, true, m, n, k, &a[..m * k], k, w, k, c) {
         return;
     }
+    #[cfg(target_arch = "aarch64")]
+    let wpf = pack_nt16(w, k, n);
+    #[cfg(not(target_arch = "aarch64"))]
+    let wpf: Vec<f32> = Vec::new();
+    let wpf = &wpf[..];
     let ranges = par_ranges(m, threads);
+    let rows_per = ranges[0].1 - ranges[0].0;
+    run_row_ranges(&ranges, c.chunks_mut(rows_per * n), n, |lo, hi, part| {
+        nt_block(a, w, wpf, lo, hi, k, n, part)
+    });
+}
+
+/// Run `f(lo, hi, rows)` over every row range: ranges 1.. on scoped workers,
+/// range 0 on the CALLING thread (it used to spawn every range and then sit
+/// idle in the join — one wasted spawn + one parked core per GEMM call).
+/// Each range owns its disjoint output rows, so the result is unchanged.
+fn run_row_ranges<'c, F>(
+    ranges: &[(usize, usize)],
+    mut parts: std::slice::ChunksMut<'c, f32>,
+    n: usize,
+    f: F,
+) where
+    F: Fn(usize, usize, &mut [f32]) + Sync,
+{
+    let first = parts.next().unwrap();
+    assert_eq!(first.len(), (ranges[0].1 - ranges[0].0) * n);
     if ranges.len() == 1 {
-        nt_block(a, w, 0, m, k, n, &mut c[..]);
-    } else {
-        let rows_per = ranges[0].1 - ranges[0].0;
-        let mut parts = c.chunks_mut(rows_per * n);
-        std::thread::scope(|s| {
-            for (lo, hi) in &ranges {
-                let part = parts.next().unwrap();
-                assert_eq!(part.len(), (hi - lo) * n);
-                s.spawn(move || nt_block(a, w, *lo, *hi, k, n, part));
-            }
-        });
+        f(ranges[0].0, ranges[0].1, first);
+        return;
     }
+    let f = &f;
+    std::thread::scope(|s| {
+        for (lo, hi) in &ranges[1..] {
+            let part = parts.next().unwrap();
+            assert_eq!(part.len(), (hi - lo) * n);
+            s.spawn(move || f(*lo, *hi, part));
+        }
+        f(ranges[0].0, ranges[0].1, first);
+    });
 }
 
 // ───────── optional external GEMM arms (PIXEL_GEMM=accelerate|metal|ane) ─────────
@@ -222,10 +264,6 @@ pub mod ext {
     }
     /// Device-arm floor: the dense layer GEMMs (m = B·T rows, 2-17 M MACs)
     /// clear it; the per-(batch, head) attention tiles (~8 K MACs) do not.
-    #[cfg_attr(
-        not(any(feature = "metal", target_os = "macos")),
-        expect(dead_code, reason = "read only by the device arms")
-    )]
     pub const DEVICE_MIN_MACS: usize = 1 << 20;
     pub fn arm() -> Arm {
         static ARM: std::sync::OnceLock<Arm> = std::sync::OnceLock::new();
@@ -616,19 +654,10 @@ pub fn gemm_nn(a: &[f32], b: &[f32], m: usize, k: usize, n: usize, c: &mut [f32]
         return;
     }
     let ranges = par_ranges(m, threads);
-    if ranges.len() == 1 {
-        nn_block(a, b, 0, m, k, n, &mut c[..]);
-    } else {
-        let rows_per = ranges[0].1 - ranges[0].0;
-        let mut parts = c.chunks_mut(rows_per * n);
-        std::thread::scope(|s| {
-            for (lo, hi) in &ranges {
-                let part = parts.next().unwrap();
-                assert_eq!(part.len(), (hi - lo) * n);
-                s.spawn(move || nn_block(a, b, *lo, *hi, k, n, part));
-            }
-        });
-    }
+    let rows_per = ranges[0].1 - ranges[0].0;
+    run_row_ranges(&ranges, c.chunks_mut(rows_per * n), n, |lo, hi, part| {
+        nn_block(a, b, lo, hi, k, n, part)
+    });
 }
 
 /// dW[N,K] = dY[M,N]^T · X[M,K]; c is ZEROED by this call.
@@ -656,14 +685,17 @@ pub fn gemm_ata(
     let mut bufs: Vec<Vec<f32>> = (0..ranges.len()).map(|_| vec![0.0f32; n * k]).collect();
     let chunk = ranges[0].1 - ranges[0].0;
     std::thread::scope(|s| {
-        for (bi, buf) in bufs.iter_mut().enumerate() {
-            let lo = bi * chunk;
-            let hi = ((bi + 1) * chunk).min(m);
+        let (first, rest) = bufs.split_first_mut().unwrap();
+        for (i, buf) in rest.iter_mut().enumerate() {
+            let lo = (i + 1) * chunk;
+            let hi = ((i + 2) * chunk).min(m);
             if lo >= hi {
                 continue;
             }
             s.spawn(move || ata_block(dy, x, lo, hi, n, k, buf));
         }
+        // shard 0 on the calling thread (same shard split + summation order)
+        ata_block(dy, x, 0, chunk.min(m), n, k, first);
     });
     for i in 0..n * k {
         let mut s = bufs[0][i];

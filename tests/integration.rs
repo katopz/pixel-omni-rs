@@ -4,10 +4,9 @@
 //! zero-dependency port and are covered by array-input equivalents.
 
 use pixel_omni_rs::data::Rng;
-use pixel_omni_rs::encoding::{decode_pixels, encode_text, encode_text_len};
 use pixel_omni_rs::media::{AudioInput, RgbImage};
 use pixel_omni_rs::model::{GenOptions, Kind, Layout, PixelModel};
-use pixel_omni_rs::omni::{Omni, OmniConfig, OmniLayout};
+use pixel_omni_rs::omni::{Omni, OmniConfig};
 use pixel_omni_rs::processor::{OmniProcessor, Part};
 use pixel_omni_rs::utf8::{Transitions, EOS, IGNORE};
 
@@ -15,26 +14,6 @@ fn tiny_pixel() -> PixelModel {
     let mut rng = Rng::new(1);
     let l = Layout::full(Kind::Rgb, 0, 96, 12, 2, 4, 48);
     PixelModel::new(l, &mut rng)
-}
-
-fn tiny_omni() -> Omni {
-    let cfg = OmniConfig {
-        hidden_size: 32,
-        num_attention_heads: 4,
-        num_hidden_layers: 1,
-        num_encoder_layers: 1,
-        intermediate_size: 64,
-        max_source_patches: 32,
-        max_position_embeddings: 8,
-        image_size: 16,
-        patch_size: 8,
-        max_frames: 2,
-        text_patch_pixels: 1,
-        layer_norm_eps: 1e-5,
-        sample_rate: 16000,
-    };
-    let mut rng = Rng::new(7);
-    Omni::new(cfg, &mut rng)
 }
 
 fn arange_img() -> RgbImage {
@@ -73,8 +52,8 @@ fn pixel_forward_loss_and_shape() {
     // causal prefix invariance: changing pixels after position k leaves the
     // first k logits untouched
     let mut changed = x3.clone();
-    for i in (5 * 3)..changed.len() {
-        changed[i] = ((i * 37 % 256) as f32) / 127.5 - 1.0;
+    for (i, v) in changed.iter_mut().enumerate().skip(5 * 3) {
+        *v = ((i * 37 % 256) as f32) / 127.5 - 1.0;
     }
     let fw2 = pixel_omni_rs::model::forward(&m.layout, &m.params, &changed, &[], 2, t, 2, true);
     let k = 5; // positions 0..k of row 0 must match (prefix before the change)
@@ -105,7 +84,7 @@ fn pixel_generate_text_completes_partial_triplet() {
     let mut m = tiny_pixel();
     // force "A"/"B"/"C" through the channel biases (upstream's trick)
     let head_base = 5 + m.layout.layers * 12;
-    for (c, ch) in [b'A', b'B', b'C'].iter().enumerate() {
+    for (c, ch) in (*b"ABC").iter().enumerate() {
         let (hwi, hbi) = (m.layout.off(head_base + c * 2), m.layout.off(head_base + c * 2 + 1));
         for v in m.params[hwi..hwi + 256 * m.layout.h].iter_mut() {
             *v = 0.0;
@@ -161,8 +140,8 @@ fn fast_and_general_paths_agree() {
     // byte roundtrip through the packed source
     for (i, t) in texts.iter().enumerate() {
         let n: i32 = (0..compact.positions).map(|p| compact.source_metadata[(i * compact.positions + p) * 4 + 1]).sum();
-        assert_eq!(n as usize, t.as_bytes().len());
-        assert_eq!(&compact.source_values[i * compact.positions * 24..i * compact.positions * 24 + t.as_bytes().len()], t.as_bytes());
+        assert_eq!(n as usize, t.len());
+        assert_eq!(&compact.source_values[i * compact.positions * 24..i * compact.positions * 24 + t.len()], t.as_bytes());
     }
     let mut gen_rows = parts.clone();
     gen_rows.push(vec![Part::Audio(AudioInput::F32(vec![0.1, -0.1]), 16000)]);
@@ -344,8 +323,7 @@ fn teacher_forcing_matches_one_triple_at_a_time() {
         let (_blocks, _xf, cross) = model.decode(&prev, &memory, true);
         let hrow = &cross.h_out[..model.layout.h];
         let s_r = model.score_channel(0, hrow);
-        for k in 0..257 {
-            let a = s_r[k];
+        for (k, &a) in s_r.iter().enumerate().take(257) {
             let b = fwd.scores[0][tt * 257 + k];
             assert!((a - b).abs() < 1e-6, "R score mismatch at {tt}/{k}");
         }
@@ -353,14 +331,14 @@ fn teacher_forcing_matches_one_triple_at_a_time() {
             let mut hh = hrow.to_vec();
             let cond = model.layout.cond_r_off();
             let idx = labels[tt * 3].clamp(0, 255) as usize;
-            for j in 0..model.layout.h {
-                hh[j] += model.dec_p[cond + idx * model.layout.h + j];
+            let row = &model.dec_p[cond + idx * model.layout.h..][..model.layout.h];
+            for (v, &d) in hh.iter_mut().zip(row) {
+                *v += d;
             }
             hh
         };
         let s_g = model.score_channel(1, &h1);
-        for k in 0..257 {
-            let a = s_g[k];
+        for (k, &a) in s_g.iter().enumerate().take(257) {
             let b = fwd.scores[1][tt * 257 + k];
             assert!((a - b).abs() < 1e-6, "G score mismatch at {tt}/{k}");
         }
@@ -375,7 +353,7 @@ fn generation_budget_and_utf8() {
     let batch = proc.batch(&[vec![Part::Text("x".into())]], None).unwrap();
     let answers = model.generate_text(&batch.source_values, &batch.source_metadata, 1, batch.positions, Some(10), false, 1.0, 0, &mut Rng::new(5));
     assert_eq!(answers.len(), 1);
-    assert!(answers[0].as_bytes().len() <= 10);
+    assert!(answers[0].len() <= 10);
     // budget 0 → empty
     let answers = model.generate_text(&batch.source_values, &batch.source_metadata, 1, batch.positions, Some(0), false, 1.0, 0, &mut Rng::new(5));
     assert_eq!(answers[0], "");
@@ -497,4 +475,35 @@ fn demo_converges_like_upstream() {
     let denom: usize = held.0.iter().map(|(_, _, t)| t).sum();
     println!("held out {} of {}", total, denom);
     assert!(total * 100 >= denom * 99, "held-out accuracy {total}/{denom} below the 99% bar");
+}
+
+#[test]
+fn batch_sharding_matches_the_unsharded_step() {
+    // 3 uneven rows (mixed media + text) so the 2-way split is 2|1 and every
+    // row carries a different scored-slot count: the per-shard dlogits must be
+    // scaled by the WHOLE batch's count for the shard gradients to sum to the
+    // full-batch mean-reduction gradient.
+    let cfg = tiny_omni_cfg();
+    let mut rng = Rng::new(21);
+    let model = Omni::new(cfg.clone(), &mut rng);
+    let proc = OmniProcessor::new(cfg);
+    let rows = vec![mixed(), vec![Part::Text("a".into())], vec![Part::Text("xyz".into())]];
+    let batch = proc.batch(&rows, Some(&["abcdefg", "ab", "日本"])).unwrap();
+    let labels = batch.labels.as_deref().unwrap();
+    let (sv, meta, b, n) = (&batch.source_values, &batch.source_metadata, batch.batch, batch.positions);
+    let (l1, d1, o1) = pixel_omni_rs::train::batch_grads(&model, sv, meta, labels, b, n, 1);
+    for shards in [2usize, 3] {
+        let (l2, d2, o2) = pixel_omni_rs::train::batch_grads(&model, sv, meta, labels, b, n, shards);
+        assert!((l1 - l2).abs() < 1e-6, "loss {l1} vs {l2} ({shards} shards)");
+        for (name, a, c) in [("dec", &d1, &d2), ("om", &o1, &o2)] {
+            let scale = a.iter().fold(0.0f32, |m, v| m.max(v.abs())).max(1e-6);
+            let worst = a.iter().zip(c.iter()).fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+            assert!(worst / scale < 1e-5, "{name} grads diverge: {worst} vs scale {scale} ({shards} shards)");
+        }
+    }
+    // the sharded score equals the unsharded forward + loss
+    let fwd = model.forward(sv, meta, b, n, Some(labels));
+    let (ref_loss, _) = model.loss(&fwd, labels, b, false);
+    let s = model.score(sv, meta, b, n, labels);
+    assert!((ref_loss - s).abs() < 1e-6, "score {s} vs {ref_loss}");
 }

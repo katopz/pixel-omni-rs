@@ -154,17 +154,7 @@ pub fn gelu_grad(f1: &[f32], dg: &mut [f32]) {
 }
 #[cfg(target_arch = "aarch64")]
 pub fn softmax_row(xs: &mut [f32]) {
-    let n = xs.len();
-    if n < 16 {
-        let m = xs.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
-        let mut s = 0.0f32;
-        for v in xs.iter_mut() {
-            *v = (*v - m).exp();
-            s += *v;
-        }
-        for v in xs.iter_mut() {
-            *v /= s;
-        }
+    if xs.is_empty() {
         return;
     }
     unsafe {
@@ -187,20 +177,91 @@ pub fn softmax_row(xs: &mut [f32]) {
             sv = vaddq_f32(sv, e);
         }
         let mut s = vaddvq_f32(sv);
-        for v in erem {
-            let e = (*v - m).exp();
-            *v = e;
-            s += e;
+        // ragged tail through the same vector exp (short causal rows are the
+        // common case): pad lanes with the max (exp(0) = 1, discarded)
+        if !erem.is_empty() {
+            let mut t = [m; 4];
+            t[..erem.len()].copy_from_slice(erem);
+            let mut o = [0.0f32; 4];
+            vst1q_f32(o.as_mut_ptr(), neon::exp_v4(vsubq_f32(vld1q_f32(t.as_ptr()), mvv)));
+            for (v, &e) in erem.iter_mut().zip(&o) {
+                *v = e;
+                s += e;
+            }
         }
-        let inv = 1.0 / s;
-        let iv = vdupq_n_f32(inv);
+        let iv = vdupq_n_f32(1.0 / s);
         let (dc2, drem2) = xs.as_chunks_mut::<4>();
         for ch in dc2 {
             vst1q_f32(ch.as_mut_ptr(), vmulq_f32(vld1q_f32(ch.as_ptr()), iv));
         }
+        let inv = 1.0 / s;
         for v in drem2 {
             *v *= inv;
         }
+    }
+}
+/// Scaled masked softmax over one padded score row: lanes `j < np` with
+/// `valid[j] != 0` get `softmax(scale · srow)` over the valid set; every other
+/// lane (masked keys and the `n..np` padding) becomes exactly 0. A row with no
+/// valid key is all zeros. `np` is a multiple of 4; `valid[n..np]` must be 0.
+#[cfg(target_arch = "aarch64")]
+pub fn masked_softmax_scaled(srow: &mut [f32], valid: &[u32], np: usize, scale: f32) {
+    debug_assert!(np.is_multiple_of(4) && srow.len() >= np && valid.len() >= np);
+    unsafe {
+        use std::arch::aarch64::*;
+        let row = &mut srow[..np];
+        let sc = vdupq_n_f32(scale);
+        let ninf = vdupq_n_f32(f32::NEG_INFINITY);
+        let mut mv = ninf;
+        for (ch, vm) in row.as_chunks_mut::<4>().0.iter_mut().zip(valid.as_chunks::<4>().0) {
+            let x = vmulq_f32(vld1q_f32(ch.as_ptr()), sc);
+            vst1q_f32(ch.as_mut_ptr(), x);
+            mv = vmaxq_f32(mv, vbslq_f32(vld1q_u32(vm.as_ptr()), x, ninf));
+        }
+        let m = vmaxvq_f32(mv);
+        if !m.is_finite() {
+            row.fill(0.0);
+            return;
+        }
+        let mvv = vdupq_n_f32(m);
+        let zero = vdupq_n_f32(0.0);
+        let mut sv = zero;
+        for (ch, vm) in row.as_chunks_mut::<4>().0.iter_mut().zip(valid.as_chunks::<4>().0) {
+            // masked lanes hold finite scores, so exp_v4 stays finite there; the
+            // select then zeroes them exactly
+            let e = neon::exp_v4(vsubq_f32(vld1q_f32(ch.as_ptr()), mvv));
+            let e = vbslq_f32(vld1q_u32(vm.as_ptr()), e, zero);
+            vst1q_f32(ch.as_mut_ptr(), e);
+            sv = vaddq_f32(sv, e);
+        }
+        let iv = vdupq_n_f32(1.0 / vaddvq_f32(sv));
+        for ch in row.as_chunks_mut::<4>().0 {
+            vst1q_f32(ch.as_mut_ptr(), vmulq_f32(vld1q_f32(ch.as_ptr()), iv));
+        }
+    }
+}
+#[cfg(not(target_arch = "aarch64"))]
+pub fn masked_softmax_scaled(srow: &mut [f32], valid: &[u32], np: usize, scale: f32) {
+    let row = &mut srow[..np];
+    let mut m = f32::NEG_INFINITY;
+    for (v, &ok) in row.iter_mut().zip(valid) {
+        *v *= scale;
+        if ok != 0 && *v > m {
+            m = *v;
+        }
+    }
+    if !m.is_finite() {
+        row.fill(0.0);
+        return;
+    }
+    let mut s = 0.0f32;
+    for (v, &ok) in row.iter_mut().zip(valid) {
+        *v = if ok != 0 { (*v - m).exp() } else { 0.0 };
+        s += *v;
+    }
+    let inv = 1.0 / s;
+    for v in row.iter_mut() {
+        *v *= inv;
     }
 }
 #[cfg(not(target_arch = "aarch64"))]
