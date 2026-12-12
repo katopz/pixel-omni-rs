@@ -40,6 +40,28 @@ uv pip install -q --python .raw/bench-venv/bin/python torch numpy safetensors tr
 
 cargo build --release
 
+if [ "${WALL:-0}" = "1" ]; then
+  # wall-clock mode: whole-run seconds per arm (bench/time_one.sh), the
+  # pixel-rs methodology (total time for the full run incl. every lane).
+  csv="${WALL_CSV:-bench/results.csv}"
+  echo "arm,round,real,user,sys" > "$csv"
+  i=1
+  while [ "$i" -le "$RUNS" ]; do
+    for arm in pytorch rust_neon rust_accelerate; do
+      row=$(bench/time_one.sh "$arm" 2>/dev/null | grep ' real ' | \
+            awk -v arm="$arm" -v r="$i" \
+            '{printf "%s,%s,%.2f,%.2f,%.2f\n", arm, r, $1, $3, $5}')
+      echo "$row" >> "$csv"
+    done
+    echo "round $i/$RUNS done"
+    i=$((i + 1))
+  done
+  python3 bench/chart.py "$csv" bench/ \
+    "Apple M3 Max, macOS 27.2.1, AC, 2 threads, medians of $RUNS interleaved rounds"
+  echo "csv: $csv"
+  exit 0
+fi
+
 i=1
 while [ "$i" -le "$RUNS" ]; do
   # rotate pytorch / portable / accelerate so box-state drift hits all arms equally

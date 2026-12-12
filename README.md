@@ -98,9 +98,16 @@ every paired round on every lane).
 
 ## Wall-clock vs upstream PyTorch CPU
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/chart-dark.svg">
+  <img alt="Median wall-clock and CPU seconds for PyTorch and the two pixel-omni-rs arms on an Apple M3 Max" src="bench/chart-light.svg">
+</picture>
+
 Reproduce with `bench/run.sh` (clones upstream at the pinned commit, builds a
 uv venv, rotates three arms — PyTorch / Rust portable / Rust
-`PIXEL_GEMM=accelerate` — and prints this table from medians across runs).
+`PIXEL_GEMM=accelerate` — and prints the per-lane table from medians across
+runs). `WALL=1 bench/run.sh N` instead times whole runs (all lanes, both
+corpora) under `/usr/bin/time` and renders the chart + `bench/results.csv`.
 The PyTorch side is upstream's own `benchmarks/throughput.py` run __unmodified__;
 same box, same corpora (the Python-corpus file is byte-identical on both
 sides), same lanes, same 2-thread posture, fp32.
@@ -113,6 +120,16 @@ sides), same lanes, same 2-thread posture, fp32.
 | Japanese+English | pack | 11.34 GB/s | 11.22 GB/s | 515.47 MB/s | __21.8×__ |
 | Japanese+English | score | 1.19 MB/s | 2.81 MB/s | 2.90 MB/s | 0.97× |
 | Japanese+English | train | 372 KB/s | 919 KB/s | 701 KB/s | __1.31×__ |
+
+Whole-run wall-clock and CPU seconds (chart above): PyTorch 4.90 s /
+6.6 CPU-s, the port + accelerate 18.7 s / 18.9 CPU-s, portable NEON 29.4 s /
+32.7 CPU-s. Note these are whole-run totals for the full bench — PyTorch's
+run is shorter overall because its model-math advantage dominates even
+though its pack lane is 20× slower; per-lane throughput is the fair
+comparison, and the table above is the like-for-like view. Raw rows:
+[`bench/results.csv`](bench/results.csv), PyTorch-side JSON:
+[`bench/throughput_m3max.json`](bench/throughput_m3max.json), charts:
+`bench/chart.py`.
 
 The honest reading:
 
