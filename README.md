@@ -179,11 +179,24 @@ targets build the portable fallbacks (build with
 - __accelerate__ (macOS): `PIXEL_GEMM=accelerate` — cblas_sgemm.
 - __metal__ (macOS + `--features metal`): `PIXEL_GEMM=metal` — MPS GEMMs ≥
   2²⁰ MACs via the ObjC shim.
-- __ANE__: measured with a private-API bridge from the author's internal
-  tooling; the bridge cannot be redistributed, so the arm is not part of this
-  repo. At the demo's tiny shapes the per-call fp16 pack/unpack and dispatch
-  dominate (the pixel-rs twin measured ANE 8.4× slower at comparable sizes) —
-  not worth an arm here; numbers on larger configs are future work.
+- __ANE (measured, not in this repo):__ `PIXEL_GEMM=ane` refuses with a
+  pointer to this bullet — the bridge behind it is private-API Apple tooling
+  (dlopen'd `AppleNeuralEngine.framework`, fp16 dyn-matmul programs, the
+  pixel-rs lineage) and cannot be redistributed; only the numbers are. At
+  THIS model's bench shapes (h=128, B·T = 256/132 rows) it measured
+  __score ≈ 0.27 MB/s, train ≈ 0.086 MB/s__ — 10-12× behind the portable
+  CPU kernels (1.19 MB/s / 0.37 MB/s) and ~10× behind PyTorch CPU. The
+  mechanism is the same one pixel-rs recorded (its ANE arm was 8.4× slower
+  end-to-end at the pixel LM shapes): ~0.9-2.8 ms per GEMM call of fp16
+  pack/unpack + dispatch vs ~20-60 µs of CPU math per call, times ~30-50
+  dense GEMM calls per training step. Zero-padded-to-32 shapes + per-tensor
+  power-of-two operand scaling make it TRAIN (gradients survive fp16;
+  without the scaling they underflow and diverge), and a determinism probe
+  over the largest bench shape shows bit-identical outputs across repeated
+  evals — the residual vs the CPU is fp16 arithmetic, not nondeterminism.
+  The engine only pays at shapes far larger than anything a 274K-param
+  model presents per call; for that reason the omni port ships no ANE arm
+  and this stays a measurement note.
 
 ## Deviations from upstream (recorded, not silent)
 
