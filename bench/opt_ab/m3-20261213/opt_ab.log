@@ -1,0 +1,17 @@
+# pixel-omni-rs opt-pass A/B — base 637d7f87584a, new 75f16b9fc960
+PROVENANCE: power=AC Power load=3.22 swap=5312.50M canary=skipped powermode=2(high) ane=ok
+✓ preflight PASSED — quote the PROVENANCE line in the bench record
+THREADS=2, BENCH_ROUNDS=1, reps=3, seed 42 (demo default)
+base native 1: real 2.22 loop 1.978 held-out same_as_r1=r1
+base accelerate 1: real 0.89 loop 0.769 held-out same_as_r1=r1
+new native 1: real 1.11 loop 0.872 held-out same_as_r1=r1
+new accelerate 1: real 0.63 loop 0.517 held-out same_as_r1=r1
+base native 2: real 2.28 loop 2.032 held-out same_as_r1=SAME
+base accelerate 2: real 0.91 loop 0.791 held-out same_as_r1=SAME
+new native 2: real 1.14 loop 0.899 held-out same_as_r1=SAME
+new accelerate 2: real 0.64 loop 0.530 held-out same_as_r1=SAME
+base native 3: real 6.53 loop 5.835 held-out same_as_r1=SAME
+base accelerate 3: real 1.73 loop 1.491 held-out same_as_r1=SAME
+new native 3: real 1.20 loop 0.959 held-out same_as_r1=SAME
+new accelerate 3: real 0.66 loop 0.547 held-out same_as_r1=SAME
+DONE

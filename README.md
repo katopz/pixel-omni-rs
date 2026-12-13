@@ -105,7 +105,38 @@ re-render with `python3 bench/bpe_chart.py bench/bpe_results.csv bench "<your ma
 (`pixel wins 11/11` on every lane — every paired round.)
 Measured at `e075ea7`, before the optimization pass in `282fb13` (batch
 sharding + NEON masked softmax), which raises the pixel score and train lanes;
-the pack lane does no model math and is unaffected.
+the pack lane does no model math and is unaffected — see the A/B record below.
+
+## Optimization pass `282fb13` — A/B record
+
+Base `e075ea7` vs new `282fb13`, the same two release binaries run in
+interleaved arms on an Apple M3 Max (`bench/opt_ab.sh`, THREADS=2,
+BENCH_ROUNDS=1 per rep, demo seed 42). Box state at launch:
+`PROVENANCE: power=AC Power load=3.22 swap=5312.50M canary=skipped powermode=2(high) ane=ok`.
+Reps 1–2 ran quiet; rep 3 is __excluded__ — another lane's `rustc` build
+started mid-rep (load 3.2 → 13.8; base native demo 2.2 s → 6.5 s). Raw rows,
+all three reps: [`bench/opt_ab/m3-20261213/`](bench/opt_ab/m3-20261213/).
+
+| backend | lane (both corpora) | base `e075ea7` | new `282fb13` | new / base |
+| --- | --- | --- | --- | --- |
+| NEON (default) | score | 1.20–1.22 MB/s | 1.84–1.95 MB/s | __1.57×__ |
+| NEON (default) | train | 375–393 KB/s | 534–568 KB/s | __1.40–1.49×__ |
+| NEON (default) | pack | ~11 GB/s | ~11 GB/s | 0.97–0.98× (no model math; noise) |
+| Accelerate | score | 2.69–2.80 MB/s | 4.69–5.05 MB/s | __1.76–1.80×__ |
+| Accelerate | train | 879–895 KB/s | 1.16–1.21 MB/s | __1.34–1.35×__ |
+
+| demo (400 steps, whole process) | base | new | new / base |
+| --- | --- | --- | --- |
+| NEON real / training loop | 2.22–2.28 s / 1.98–2.03 s | 1.11–1.14 s / 0.87–0.90 s | __2.0× / 2.3×__ |
+| Accelerate real / training loop | 0.89–0.91 s / 0.77–0.79 s | 0.63–0.64 s / 0.52–0.53 s | __1.4× / 1.5×__ |
+
+The held-out counts line is byte-identical across all reps of every arm
+(determinism). Base and new agree on NEON and on base Accelerate
+(audio 63/64, all else full); new Accelerate scores audio 64/64 — batch
+sharding changes the gradient summation order, so the 400-step trajectory
+drifts in the last bits (gradcheck and the sharding parity test bound this:
+loss 1e-6, grads 1e-5 relative). One box, two quiet reps: read the ratios, not
+the absolute figures.
 
 ## Per-lane throughput vs upstream PyTorch CPU
 

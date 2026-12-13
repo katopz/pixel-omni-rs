@@ -75,7 +75,9 @@ run_arm() {
   env THREADS=2 $backend_env /usr/bin/time -l "$bin" demo --output "$out/.ckpt-$arm-$backend-$rep" \
     > "$stdout_file" 2> "$t_file"
   loop_s=$(sed -n 's/^training_seconds //p' "$stdout_file")
-  holdout=$(sed -n 's/^held out //p' "$stdout_file")
+  # the held-out line is a dict with commas — flatten to `k a/b; ...` so the
+  # CSV row keeps its column count
+  holdout=$(sed -n 's/^held out //p' "$stdout_file" | sed -E "s/[{}']//g; s/: \[([0-9]+), ([0-9]+)\]/ \1\/\2/g; s/, /; /g")
   rm -rf "$out/.ckpt-$arm-$backend-$rep" "$stdout_file"
   # /usr/bin/time -l writes ONE summary line to stderr:
   #   `1.01 real 0.00 user 0.00 sys` — fields $1/$3/$5.
