@@ -36,7 +36,7 @@ git -C .raw/PixelOmni checkout --quiet "$PIN"
 if [ ! -x .raw/bench-venv/bin/python ]; then
   uv venv .raw/bench-venv --python 3.12
 fi
-uv pip install -q --python .raw/bench-venv/bin/python torch numpy safetensors transformers tokenizers
+uv pip install -q --python .raw/bench-venv/bin/python torch numpy safetensors transformers tokenizers pillow
 
 cargo build --release
 
