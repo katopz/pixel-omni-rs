@@ -10,6 +10,13 @@ combination of text, images, audio and video, without a tokenizer."
 > outside PyTorch. If you find it interesting, read and star
 > [the original](https://github.com/Summer110622/PixelOmni) (MIT).
 >
+> __Reference port — frozen at
+> [842a650](https://github.com/katopz/pixel-omni-rs/tree/842a65065a3a42810bbbd4465024ba31d4a0a4ed)
+> (2026-12-13).__ The maintained engine lives elsewhere (the byte-patch engine
+> extraction, riir-ai Proposal 067 Part C). Measurement-only work (bench
+> scripts, results, charts) may still land; model code and training semantics
+> are frozen.
+>
 > - Ported from upstream commit
 >   [`1225dbc`](https://github.com/Summer110622/PixelOmni/tree/1225dbc46c7eac3d90ff350068cb09e8925e528c)
 >   (2026-12-12).
