@@ -315,8 +315,10 @@ pub fn demo_run(steps: usize, seed: u64, output: &str) -> Omni {
     let model = trainer.model;
     let (_nll, after) = evaluate(&model, seed, 16);
     println!("after {}", after.line());
-    let (_nll, held) = evaluate(&model, seed + 30000, 32);
+    let (held_nll, held) = evaluate(&model, seed + 30000, 32);
     println!("held out {}", held.line());
+    // upstream omni_demo.py's `held_out.mean_nll_including_eos` (same definition)
+    println!("held_out_mean_nll_including_eos {held_nll:.6}");
     match crate::checkpoint::save_to_dir(&model, &PathBuf::from(output)) {
         Ok(p) => println!("saved {}", p.display()),
         Err(e) => println!("save failed: {e}"),

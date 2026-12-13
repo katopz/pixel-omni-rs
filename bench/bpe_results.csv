@@ -1,7 +1,0 @@
-corpus,lane,pixel_Bps,bpe_Bps,speedup
-Python code,pack,10900000000,33000000,331
-Python code,score,1190000,42000,28
-Python code,train,374000,17000,22
-Japanese+English,pack,11600000000,36000000,325
-Japanese+English,score,1190000,20000,61
-Japanese+English,train,375000,11000,35

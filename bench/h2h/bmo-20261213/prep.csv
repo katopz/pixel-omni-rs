@@ -1,0 +1,9 @@
+corpus,arm,bytes_per_s
+python,rust_pixel,14371929825
+python,py_pixel,921600922
+python,rust_bpe,47624525
+python,hf_bpe,10002361
+ja_en,rust_pixel,14478027160
+ja_en,py_pixel,906198629
+ja_en,rust_bpe,50855736
+ja_en,hf_bpe,18399633

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="352" viewBox="0 0 940 352" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Input preparation throughput: pixel packing vs BPE tokenizers, log scale">
+<rect width="940" height="352" fill="#ffffff"/>
+<text x="20" y="30" font-size="17" font-weight="600" fill="#191919">Input preparation: pixel packing vs BPE tokenizers (bytes/s, log scale)</text>
+<text x="20" y="52" font-size="12.5" fill="#666666">Apple M5 Ultra · 2 threads · medians of 3 runs × 11 paired rounds · tokenizers 0.23.3</text>
+<line x1="320.0" y1="82.0" x2="320.0" y2="290.0" stroke="#e6e6e6"/>
+<text x="320.0" y="308.0" font-size="11.0" fill="#666666" text-anchor="middle">1 MB/s</text>
+<line x1="410.0" y1="82.0" x2="410.0" y2="290.0" stroke="#e6e6e6"/>
+<text x="410.0" y="308.0" font-size="11.0" fill="#666666" text-anchor="middle">10 MB/s</text>
+<line x1="500.0" y1="82.0" x2="500.0" y2="290.0" stroke="#e6e6e6"/>
+<text x="500.0" y="308.0" font-size="11.0" fill="#666666" text-anchor="middle">100 MB/s</text>
+<line x1="590.0" y1="82.0" x2="590.0" y2="290.0" stroke="#e6e6e6"/>
+<text x="590.0" y="308.0" font-size="11.0" fill="#666666" text-anchor="middle">1 GB/s</text>
+<line x1="680.0" y1="82.0" x2="680.0" y2="290.0" stroke="#e6e6e6"/>
+<text x="680.0" y="308.0" font-size="11.0" fill="#666666" text-anchor="middle">10 GB/s</text>
+<line x1="770.0" y1="82.0" x2="770.0" y2="290.0" stroke="#e6e6e6"/>
+<text x="770.0" y="308.0" font-size="11.0" fill="#666666" text-anchor="middle">100 GB/s</text>
+<text x="20" y="104.0" font-size="12.5" font-weight="700" fill="#191919">Python code</text>
+<text x="306.0" y="103.5" font-size="11.5" fill="#191919" text-anchor="end">pixel-omni-rs packing (Rust)</text>
+<g><title>Python code · pixel-omni-rs packing (Rust): 14.4 GB/s (median of 3 runs)</title><path d="M320.0,92.0 H691.2 Q694.2,92.0 694.2,95.0 V105.0 Q694.2,108.0 691.2,108.0 H320.0 Z" fill="#F74C00"/></g>
+<text x="702.2" y="103.5" font-size="11.5" font-weight="600" fill="#F74C00">14.4 GB/s  1,437×</text>
+<text x="306.0" y="125.5" font-size="11.5" fill="#191919" text-anchor="end">PixelOmni packing (upstream, Python)</text>
+<g><title>Python code · PixelOmni packing (upstream, Python): 922 MB/s (median of 3 runs)</title><path d="M320.0,114.0 H583.8 Q586.8,114.0 586.8,117.0 V127.0 Q586.8,130.0 583.8,130.0 H320.0 Z" fill="#3776AB"/></g>
+<text x="594.8" y="125.5" font-size="11.5" font-weight="600" fill="#191919">922 MB/s  92×</text>
+<text x="306.0" y="147.5" font-size="11.5" fill="#191919" text-anchor="end">byte-level BPE encode (this repo, Rust)</text>
+<g><title>Python code · byte-level BPE encode (this repo, Rust): 47.6 MB/s (median of 3 runs)</title><path d="M320.0,136.0 H468.0 Q471.0,136.0 471.0,139.0 V149.0 Q471.0,152.0 468.0,152.0 H320.0 Z" fill="#a99cf0"/></g>
+<text x="479.0" y="147.5" font-size="11.5" font-weight="600" fill="#191919">47.6 MB/s  5×</text>
+<text x="306.0" y="169.5" font-size="11.5" fill="#191919" text-anchor="end">Hugging Face tokenizers encode (via Python)</text>
+<g><title>Python code · Hugging Face tokenizers encode (via Python): 10 MB/s (median of 3 runs)</title><path d="M320.0,158.0 H407.0 Q410.0,158.0 410.0,161.0 V171.0 Q410.0,174.0 407.0,174.0 H320.0 Z" fill="#6a4ce2"/></g>
+<text x="418.0" y="169.5" font-size="11.5" font-weight="600" fill="#191919">10 MB/s</text>
+<text x="20" y="214.0" font-size="12.5" font-weight="700" fill="#191919">Japanese+English</text>
+<text x="306.0" y="213.5" font-size="11.5" fill="#191919" text-anchor="end">pixel-omni-rs packing (Rust)</text>
+<g><title>Japanese+English · pixel-omni-rs packing (Rust): 14.5 GB/s (median of 3 runs)</title><path d="M320.0,202.0 H691.5 Q694.5,202.0 694.5,205.0 V215.0 Q694.5,218.0 691.5,218.0 H320.0 Z" fill="#F74C00"/></g>
+<text x="702.5" y="213.5" font-size="11.5" font-weight="600" fill="#F74C00">14.5 GB/s  787×</text>
+<text x="306.0" y="235.5" font-size="11.5" fill="#191919" text-anchor="end">PixelOmni packing (upstream, Python)</text>
+<g><title>Japanese+English · PixelOmni packing (upstream, Python): 906 MB/s (median of 3 runs)</title><path d="M320.0,224.0 H583.2 Q586.2,224.0 586.2,227.0 V237.0 Q586.2,240.0 583.2,240.0 H320.0 Z" fill="#3776AB"/></g>
+<text x="594.2" y="235.5" font-size="11.5" font-weight="600" fill="#191919">906 MB/s  49×</text>
+<text x="306.0" y="257.5" font-size="11.5" fill="#191919" text-anchor="end">byte-level BPE encode (this repo, Rust)</text>
+<g><title>Japanese+English · byte-level BPE encode (this repo, Rust): 50.9 MB/s (median of 3 runs)</title><path d="M320.0,246.0 H470.6 Q473.6,246.0 473.6,249.0 V259.0 Q473.6,262.0 470.6,262.0 H320.0 Z" fill="#a99cf0"/></g>
+<text x="481.6" y="257.5" font-size="11.5" font-weight="600" fill="#191919">50.9 MB/s  3×</text>
+<text x="306.0" y="279.5" font-size="11.5" fill="#191919" text-anchor="end">Hugging Face tokenizers encode (via Python)</text>
+<g><title>Japanese+English · Hugging Face tokenizers encode (via Python): 18.4 MB/s (median of 3 runs)</title><path d="M320.0,268.0 H430.8 Q433.8,268.0 433.8,271.0 V281.0 Q433.8,284.0 430.8,284.0 H320.0 Z" fill="#6a4ce2"/></g>
+<text x="441.8" y="279.5" font-size="11.5" font-weight="600" fill="#191919">18.4 MB/s</text>
+<text x="20" y="340" font-size="10.5" fill="#666666">× = arm ÷ Hugging Face tokenizers. Packing is a byte→RGB transform, not a learned tokenizer; the HF arm includes Python call overhead (6 KB batches). Raw: bench/h2h/</text>
+</svg>
