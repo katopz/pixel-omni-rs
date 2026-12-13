@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="pixel-omni-rs vs PyTorch: median 400-step demo training-loop seconds per arm">
+<rect width="1600" height="900" fill="#ffffff"/>
+<text x="80" y="130" font-size="64" font-weight="700" fill="#191919">Same model, 3.4× faster than PyTorch</text>
+<text x="80" y="190" font-size="30" fill="#666666">PixelOmni, ported to Rust (zero dependencies) · 400-step training run · lower is faster</text>
+<text x="80" y="236" font-size="24" fill="#666666">Apple M5 Ultra · 2 threads · PyTorch 2.15.0 · medians of 3 interleaved rounds</text>
+<text x="616.0" y="390.24" font-size="34" fill="#191919" text-anchor="end">PyTorch CPU (upstream script)</text>
+<g><title>PyTorch CPU (upstream script): 1.66 s training loop (median, n=3)</title><path d="M640.0,330.0 H1298.7 Q1306.7,330.0 1306.7,338.0 V418.0 Q1306.7,426.0 1298.7,426.0 H640.0 Z" fill="#3776AB"/></g>
+<text x="1322.7" y="392.4" font-size="40" font-weight="600" fill="#191919">1.66s</text>
+<text x="616.0" y="540.24" font-size="34" fill="#191919" text-anchor="end">pixel-omni-rs · NEON (default)</text>
+<g><title>pixel-omni-rs · NEON (default): 0.74 s training loop (median, n=3); whole process 0.93 s</title><path d="M640.0,480.0 H930.0 Q938.0,480.0 938.0,488.0 V568.0 Q938.0,576.0 930.0,576.0 H640.0 Z" fill="#F74C00"/></g>
+<text x="954.0" y="542.4" font-size="40" font-weight="600" fill="#191919">0.74s</text>
+<text x="1092.0" y="538.8" font-size="30" font-weight="700" fill="#F74C00">2.2×</text>
+<text x="616.0" y="690.24" font-size="34" fill="#191919" text-anchor="end">pixel-omni-rs · Accelerate GEMM</text>
+<g><title>pixel-omni-rs · Accelerate GEMM: 0.48 s training loop (median, n=3); whole process 0.58 s</title><path d="M640.0,630.0 H825.6 Q833.6,630.0 833.6,638.0 V718.0 Q833.6,726.0 825.6,726.0 H640.0 Z" fill="#F74C00"/></g>
+<text x="849.6" y="692.4" font-size="40" font-weight="600" fill="#191919">0.48s</text>
+<text x="987.6" y="688.8" font-size="30" font-weight="700" fill="#F74C00">3.4×</text>
+<text x="80" y="850" font-size="22" fill="#666666">github.com/katopz/pixel-omni-rs · PyTorch: upstream examples/omni_demo.py, unmodified · both sides time the training loop only</text>
+</svg>

@@ -1,0 +1,15 @@
+273859 parameters
+before {'text': [0, 32], 'image': [0, 32], 'audio': [0, 32], 'video': [0, 32], 'mixed': [0, 128]}
+step    1 | loss 5.60034
+step   50 | loss 0.44706
+step  100 | loss 0.15106
+step  150 | loss 0.06388
+step  200 | loss 0.02642
+step  250 | loss 0.02049
+step  300 | loss 0.00979
+step  350 | loss 0.00796
+step  400 | loss 0.00742
+training_seconds 0.742
+after {'text': [32, 32], 'image': [32, 32], 'audio': [32, 32], 'video': [32, 32], 'mixed': [128, 128]}
+held out {'text': [64, 64], 'image': [64, 64], 'audio': [63, 64], 'video': [64, 64], 'mixed': [256, 256]}
+saved od-rs/model.pomni

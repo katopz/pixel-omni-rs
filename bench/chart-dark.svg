@@ -1,29 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="240" viewBox="0 0 940 240" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="pixel-omni-rs vs PyTorch: median demo-training wall-clock and CPU seconds per arm">
-<rect width="940" height="240" fill="#191919"/>
-<text x="20" y="30" font-size="17" font-weight="600" fill="#efefef">PixelOmni demo: 400-step training run (273,859 params, seed 42)</text>
-<text x="20" y="52" font-size="12.5" fill="#9c9c9c">Apple M5 Ultra, macOS 27.2.1, AC, 2 threads, medians of 3 interleaved rounds</text>
-<text x="270" y="76" font-size="12.5" font-weight="600" fill="#efefef">Wall-clock seconds · shorter is faster</text>
-<line x1="270.0" y1="86" x2="270.0" y2="186" stroke="#333333" stroke-width="1"/>
-<text x="270.0" y="202" font-size="11" fill="#9c9c9c" text-anchor="middle">0</text>
-<text x="258" y="106.5" font-size="12.5" fill="#efefef" text-anchor="end">PyTorch demo (upstream, 2 threads)</text>
-<g><title>PyTorch demo (upstream, 2 threads): 1.66 s median (baseline, n=3)</title><path d="M270.0,92.0 H471.4 Q475.4,92.0 475.4,96.0 V108.0 Q475.4,112.0 471.4,112.0 H270.0 Z" fill="#3776AB"/></g>
-<text x="481.4" y="106.5" font-size="12" fill="#efefef">1.7s</text>
-<text x="258" y="140.5" font-size="12.5" fill="#efefef" text-anchor="end">pixel-omni-rs demo, NEON (default)</text>
-<g><title>pixel-omni-rs demo, NEON (default): 0.93 s median (1.78× vs PyTorch, n=3)</title><path d="M270.0,126.0 H381.0 Q385.0,126.0 385.0,130.0 V142.0 Q385.0,146.0 381.0,146.0 H270.0 Z" fill="#F74C00"/></g>
-<text x="391.0" y="140.5" font-size="12" fill="#efefef">0.9s</text>
-<text x="427.8" y="140.5" font-size="11.5" fill="#9c9c9c">1.78×</text>
-<text x="258" y="174.5" font-size="12.5" fill="#efefef" text-anchor="end">pixel-omni-rs demo + Accelerate GEMM</text>
-<g><title>pixel-omni-rs demo + Accelerate GEMM: 0.58 s median (2.86× vs PyTorch, n=3)</title><path d="M270.0,160.0 H337.8 Q341.8,160.0 341.8,164.0 V176.0 Q341.8,180.0 337.8,180.0 H270.0 Z" fill="#F74C00"/></g>
-<text x="347.8" y="174.5" font-size="12" fill="#efefef">0.6s</text>
-<text x="384.6" y="174.5" font-size="11.5" fill="#9c9c9c">2.86×</text>
-<text x="600" y="76" font-size="12.5" font-weight="600" fill="#efefef">CPU seconds (user + sys) · shorter is faster</text>
-<line x1="600.0" y1="86" x2="600.0" y2="186" stroke="#333333" stroke-width="1"/>
-<text x="600.0" y="202" font-size="11" fill="#9c9c9c" text-anchor="middle">0</text>
-<g><title>PyTorch demo (upstream, 2 threads): 0.00 s median (baseline, n=3)</title><path d="M600.0,92.0 H600.0 Q600.0,92.0 600.0,92.0 V112.0 Q600.0,112.0 600.0,112.0 H600.0 Z" fill="#3776AB"/></g>
-<text x="606.0" y="106.5" font-size="12" fill="#efefef">0.0s</text>
-<g><title>pixel-omni-rs demo, NEON (default): 1.54 s median (0.00× vs PyTorch, n=3)</title><path d="M600.0,126.0 H801.4 Q805.4,126.0 805.4,130.0 V142.0 Q805.4,146.0 801.4,146.0 H600.0 Z" fill="#F74C00"/></g>
-<text x="811.4" y="140.5" font-size="12" fill="#efefef">1.5s</text>
-<g><title>pixel-omni-rs demo + Accelerate GEMM: 0.90 s median (0.00× vs PyTorch, n=3)</title><path d="M600.0,160.0 H716.0 Q720.0,160.0 720.0,164.0 V176.0 Q720.0,180.0 716.0,180.0 H600.0 Z" fill="#F74C00"/></g>
-<text x="726.0" y="174.5" font-size="12" fill="#efefef">0.9s</text>
-<text x="20" y="228" font-size="11" fill="#9c9c9c">Median of interleaved runs. × = PyTorch time ÷ arm time (above 1 = faster). Raw rows: bench/results.csv</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="266" viewBox="0 0 940 266" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="pixel-omni-rs vs PyTorch: median 400-step demo training-loop seconds per arm">
+<rect width="940" height="266" fill="#191919"/>
+<text x="20" y="30" font-size="17" font-weight="600" fill="#efefef">PixelOmni demo: 400-step training loop (seed 42)</text>
+<text x="20" y="52" font-size="12.5" fill="#9c9c9c">Apple M5 Ultra · 2 threads · PyTorch 2.15.0 · medians of 3 interleaved rounds</text>
+<text x="290.0" y="82" font-size="12.5" font-weight="600" fill="#efefef">Training-loop seconds (median) · shorter is faster</text>
+<text x="278.0" y="112.5" font-size="12.5" fill="#efefef" text-anchor="end">PyTorch CPU (upstream script)</text>
+<g><title>PyTorch CPU (upstream script): 1.66 s training loop (median, n=3)</title><path d="M290.0,96.0 H762.2 Q766.2,96.0 766.2,100.0 V116.0 Q766.2,120.0 762.2,120.0 H290.0 Z" fill="#3776AB"/></g>
+<text x="772.2" y="112.5" font-size="12.5" font-weight="600" fill="#efefef">1.66s</text>
+<text x="278.0" y="152.5" font-size="12.5" fill="#efefef" text-anchor="end">pixel-omni-rs · NEON (default)</text>
+<g><title>pixel-omni-rs · NEON (default): 0.74 s training loop (median, n=3); whole process 0.93 s</title><path d="M290.0,136.0 H498.9 Q502.9,136.0 502.9,140.0 V156.0 Q502.9,160.0 498.9,160.0 H290.0 Z" fill="#F74C00"/></g>
+<text x="508.9" y="152.5" font-size="12.5" font-weight="600" fill="#efefef">0.74s</text>
+<text x="554.4" y="152.14" font-size="11.5" font-weight="700" fill="#F74C00">2.2×</text>
+<text x="278.0" y="192.5" font-size="12.5" fill="#efefef" text-anchor="end">pixel-omni-rs · Accelerate GEMM</text>
+<g><title>pixel-omni-rs · Accelerate GEMM: 0.48 s training loop (median, n=3); whole process 0.58 s</title><path d="M290.0,176.0 H424.3 Q428.3,176.0 428.3,180.0 V196.0 Q428.3,200.0 424.3,200.0 H290.0 Z" fill="#F74C00"/></g>
+<text x="434.3" y="192.5" font-size="12.5" font-weight="600" fill="#efefef">0.48s</text>
+<text x="479.8" y="192.14" font-size="11.5" font-weight="700" fill="#F74C00">3.4×</text>
+<text x="20" y="252" font-size="11" fill="#9c9c9c">× = PyTorch loop time ÷ arm loop time. Both sides time the training loop only (upstream's own training_seconds). Raw rows: bench/h2h/bmo-20261213/</text>
 </svg>

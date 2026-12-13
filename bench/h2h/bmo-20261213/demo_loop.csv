@@ -1,0 +1,10 @@
+arm,round,loop_s,real,user,sys
+pytorch_demo,1,1.66,,,
+rust_demo,1,0.742,0.93,1.46,0.08
+rust_accel_demo,1,0.482,0.58,0.86,0.04
+pytorch_demo,2,1.66,,,
+rust_demo,2,0.743,0.93,1.46,0.08
+rust_accel_demo,2,0.482,0.58,0.86,0.04
+pytorch_demo,3,1.68,,,
+rust_demo,3,0.742,0.93,1.46,0.09
+rust_accel_demo,3,0.481,0.58,0.86,0.04

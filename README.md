@@ -200,28 +200,37 @@ The honest reading (per-lane):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="bench/chart-dark.svg">
-  <img alt="Median demo-training wall-clock and CPU seconds for PyTorch and the two pixel-omni-rs arms on an Apple M5 Ultra" src="bench/chart-light.svg">
+  <img alt="Median 400-step demo training-loop seconds on an Apple M5 Ultra: PyTorch 1.66 s, pixel-omni-rs NEON 0.74 s (2.2x), Accelerate 0.48 s (3.4x)" src="bench/chart-light.svg">
 </picture>
 
-The model itself, whole-program: upstream's own `examples/omni_demo.py` run
-__unmodified__ (seed 42, cpu, the script's own `torch.set_num_threads(2)`;
-the py bar is the script's `training_seconds` — the training loop only,
-excluding interpreter start and evals) against this port's `demo` (same 400
-steps, same task structure, timed whole under `/usr/bin/time`; 3 interleaved
-rounds, medians, Apple M5 Ultra, post-optimization-pass binaries). Reproduce:
+The model itself: upstream's own `examples/omni_demo.py` run __unmodified__
+(seed 42, cpu, the script's own `torch.set_num_threads(2)`) against this
+port's `demo` (same 400 steps, same task structure); 3 interleaved rounds,
+medians, Apple M5 Ultra, post-optimization-pass binaries. Reproduce:
 `bench/demo_time.sh <round>`.
 
-| arm | demo training (median) | vs PyTorch |
-| --- | --- | --- |
-| PyTorch 2.15.0 CPU (upstream script, unmodified) | 1.66 s | — |
-| pixel-omni-rs, NEON (default) | 0.93 s | __1.78×__ |
-| pixel-omni-rs, `PIXEL_GEMM=accelerate` | 0.58 s | __2.86×__ |
+The like-for-like column is the __training loop__: upstream reports only its
+own `training_seconds` (the loop, excluding interpreter start and evals), and
+the port prints the same `training_seconds` line. The port's whole-process
+time (start-up + evals included, under `/usr/bin/time`) is shown too — it is
+strictly larger, so it is the conservative read.
+
+| arm | training loop (median) | vs PyTorch | whole process | vs PyTorch loop |
+| --- | --- | --- | --- | --- |
+| PyTorch 2.15.0 CPU (upstream script, unmodified) | 1.66 s | — | n/a | — |
+| pixel-omni-rs, NEON (default) | 0.74 s | __2.2×__ | 0.93 s | 1.78× |
+| pixel-omni-rs, `PIXEL_GEMM=accelerate` | 0.48 s | __3.4×__ | 0.58 s | 2.86× |
 
 (The same run on upstream's own committed Windows/Intel record is 8.66 s —
 different silicon, indicative only. Raw rows:
-[`bench/h2h/bmo-20261213/demo.csv`](bench/h2h/bmo-20261213/demo.csv); the
-earlier Apple M3 Max record (NEON 2.38 s, Accelerate 0.94 s):
+[`bench/h2h/bmo-20261213/demo_loop.csv`](bench/h2h/bmo-20261213/demo_loop.csv)
+(per-round logs beside it); the earlier Apple M3 Max record (whole process,
+pre-optimization: NEON 2.38 s, Accelerate 0.94 s):
 [`bench/demo_results.csv`](bench/demo_results.csv).)
+
+Social card (1600×900, same data): `bench/card-{light,dark}.png` — re-render
+with `python3 bench/chart.py bench/h2h/bmo-20261213/demo_loop.csv bench "<subtitle>" --card`
+then `rsvg-convert bench/card-dark.svg -o bench/card-dark.png`.
 
 ## Run it
 
