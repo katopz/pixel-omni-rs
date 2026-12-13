@@ -1,29 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="240" viewBox="0 0 940 240" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="pixel-omni-rs vs PyTorch: median demo-training wall-clock and CPU seconds per arm">
 <rect width="940" height="240" fill="#191919"/>
 <text x="20" y="30" font-size="17" font-weight="600" fill="#efefef">PixelOmni demo: 400-step training run (273,859 params, seed 42)</text>
-<text x="20" y="52" font-size="12.5" fill="#9c9c9c">Apple M3 Max, macOS 27.2.1, AC, 2 threads, medians of 3 interleaved rounds (py rows: the script's own training_seconds)</text>
+<text x="20" y="52" font-size="12.5" fill="#9c9c9c">Apple M5 Ultra, macOS 27.2.1, AC, 2 threads, medians of 3 interleaved rounds</text>
 <text x="270" y="76" font-size="12.5" font-weight="600" fill="#efefef">Wall-clock seconds · shorter is faster</text>
 <line x1="270.0" y1="86" x2="270.0" y2="186" stroke="#333333" stroke-width="1"/>
 <text x="270.0" y="202" font-size="11" fill="#9c9c9c" text-anchor="middle">0</text>
 <text x="258" y="106.5" font-size="12.5" fill="#efefef" text-anchor="end">PyTorch demo (upstream, 2 threads)</text>
-<g><title>PyTorch demo (upstream, 2 threads): 3.74 s median (baseline, n=3)</title><path d="M270.0,92.0 H471.4 Q475.4,92.0 475.4,96.0 V108.0 Q475.4,112.0 471.4,112.0 H270.0 Z" fill="#3776AB"/></g>
-<text x="481.4" y="106.5" font-size="12" fill="#efefef">3.7s</text>
+<g><title>PyTorch demo (upstream, 2 threads): 1.66 s median (baseline, n=3)</title><path d="M270.0,92.0 H471.4 Q475.4,92.0 475.4,96.0 V108.0 Q475.4,112.0 471.4,112.0 H270.0 Z" fill="#3776AB"/></g>
+<text x="481.4" y="106.5" font-size="12" fill="#efefef">1.7s</text>
 <text x="258" y="140.5" font-size="12.5" fill="#efefef" text-anchor="end">pixel-omni-rs demo, NEON (default)</text>
-<g><title>pixel-omni-rs demo, NEON (default): 2.38 s median (1.57× vs PyTorch, n=3)</title><path d="M270.0,126.0 H396.7 Q400.7,126.0 400.7,130.0 V142.0 Q400.7,146.0 396.7,146.0 H270.0 Z" fill="#F74C00"/></g>
-<text x="406.7" y="140.5" font-size="12" fill="#efefef">2.4s</text>
-<text x="443.5" y="140.5" font-size="11.5" fill="#9c9c9c">1.57×</text>
+<g><title>pixel-omni-rs demo, NEON (default): 0.93 s median (1.78× vs PyTorch, n=3)</title><path d="M270.0,126.0 H381.0 Q385.0,126.0 385.0,130.0 V142.0 Q385.0,146.0 381.0,146.0 H270.0 Z" fill="#F74C00"/></g>
+<text x="391.0" y="140.5" font-size="12" fill="#efefef">0.9s</text>
+<text x="427.8" y="140.5" font-size="11.5" fill="#9c9c9c">1.78×</text>
 <text x="258" y="174.5" font-size="12.5" fill="#efefef" text-anchor="end">pixel-omni-rs demo + Accelerate GEMM</text>
-<g><title>pixel-omni-rs demo + Accelerate GEMM: 0.94 s median (3.98× vs PyTorch, n=3)</title><path d="M270.0,160.0 H317.6 Q321.6,160.0 321.6,164.0 V176.0 Q321.6,180.0 317.6,180.0 H270.0 Z" fill="#F74C00"/></g>
-<text x="327.6" y="174.5" font-size="12" fill="#efefef">0.9s</text>
-<text x="364.4" y="174.5" font-size="11.5" fill="#9c9c9c">3.98×</text>
+<g><title>pixel-omni-rs demo + Accelerate GEMM: 0.58 s median (2.86× vs PyTorch, n=3)</title><path d="M270.0,160.0 H337.8 Q341.8,160.0 341.8,164.0 V176.0 Q341.8,180.0 337.8,180.0 H270.0 Z" fill="#F74C00"/></g>
+<text x="347.8" y="174.5" font-size="12" fill="#efefef">0.6s</text>
+<text x="384.6" y="174.5" font-size="11.5" fill="#9c9c9c">2.86×</text>
 <text x="600" y="76" font-size="12.5" font-weight="600" fill="#efefef">CPU seconds (user + sys) · shorter is faster</text>
 <line x1="600.0" y1="86" x2="600.0" y2="186" stroke="#333333" stroke-width="1"/>
 <text x="600.0" y="202" font-size="11" fill="#9c9c9c" text-anchor="middle">0</text>
 <g><title>PyTorch demo (upstream, 2 threads): 0.00 s median (baseline, n=3)</title><path d="M600.0,92.0 H600.0 Q600.0,92.0 600.0,92.0 V112.0 Q600.0,112.0 600.0,112.0 H600.0 Z" fill="#3776AB"/></g>
 <text x="606.0" y="106.5" font-size="12" fill="#efefef">0.0s</text>
-<g><title>pixel-omni-rs demo, NEON (default): 3.53 s median (0.00× vs PyTorch, n=3)</title><path d="M600.0,126.0 H801.4 Q805.4,126.0 805.4,130.0 V142.0 Q805.4,146.0 801.4,146.0 H600.0 Z" fill="#F74C00"/></g>
-<text x="811.4" y="140.5" font-size="12" fill="#efefef">3.5s</text>
-<g><title>pixel-omni-rs demo + Accelerate GEMM: 0.93 s median (0.00× vs PyTorch, n=3)</title><path d="M600.0,160.0 H650.1 Q654.1,160.0 654.1,164.0 V176.0 Q654.1,180.0 650.1,180.0 H600.0 Z" fill="#F74C00"/></g>
-<text x="660.1" y="174.5" font-size="12" fill="#efefef">0.9s</text>
+<g><title>pixel-omni-rs demo, NEON (default): 1.54 s median (0.00× vs PyTorch, n=3)</title><path d="M600.0,126.0 H801.4 Q805.4,126.0 805.4,130.0 V142.0 Q805.4,146.0 801.4,146.0 H600.0 Z" fill="#F74C00"/></g>
+<text x="811.4" y="140.5" font-size="12" fill="#efefef">1.5s</text>
+<g><title>pixel-omni-rs demo + Accelerate GEMM: 0.90 s median (0.00× vs PyTorch, n=3)</title><path d="M600.0,160.0 H716.0 Q720.0,160.0 720.0,164.0 V176.0 Q720.0,180.0 716.0,180.0 H600.0 Z" fill="#F74C00"/></g>
+<text x="726.0" y="174.5" font-size="12" fill="#efefef">0.9s</text>
 <text x="20" y="228" font-size="11" fill="#9c9c9c">Median of interleaved runs. × = PyTorch time ÷ arm time (above 1 = faster). Raw rows: bench/results.csv</text>
 </svg>

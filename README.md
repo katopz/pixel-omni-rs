@@ -51,7 +51,8 @@ synthetic conditions per group (text → first letter; image → 赤/青; audio 
 | upstream (PyTorch CPU, seed 42) | 273,859 | 0.00519 | text 64/64 · image 64/64 · audio 64/64 · video 64/64 · mixed 256/256 |
 | __pixel-omni-rs (seed 42)__ | __273,859__ | __0.00714__ | __64/64 · 64/64 · 63/64 · 64/64 · 256/256__ |
 
-Training takes __~2.1 s__ on an Apple M3 Max (2 threads). Expect agreement in
+Training takes __~0.9 s__ on an Apple M5 Ultra (2 threads; 2.3–2.4 s on an M3
+Max). Expect agreement in
 behaviour, not bits — the port uses its own init RNG (numpy's synthetic-data
 stream is not reproduced), so the concrete images/tones/frames differ per run;
 the 63/64 audio miss on this seed reflects that (upstream's own three-seed run
@@ -146,47 +147,51 @@ uv venv, rotates three arms — PyTorch / Rust portable / Rust
 runs). The PyTorch side is upstream's own `benchmarks/throughput.py` run
 __unmodified__; same box, same corpora (the Python-corpus file is
 byte-identical on both sides), same lanes, same 2-thread posture, fp32.
+Latest record: an Apple M5 Ultra (`bench/h2h/bmo-20261213/` holds the raw
+per-run logs and upstream JSONs), post-optimization-pass binaries (`282fb13`).
 
-| corpus | lane | rust portable | rust + accelerate | PyTorch CPU | accel / py |
-| --- | --- | --- | --- | --- | --- |
-| Python code | pack | 10.92 GB/s | 10.94 GB/s | 546.70 MB/s | __20.0×__ |
-| Python code | score | 1.19 MB/s | 2.76 MB/s | 2.84 MB/s | 0.97× |
-| Python code | train | 375 KB/s | 904 KB/s | 704 KB/s | __1.28×__ |
-| Japanese+English | pack | 11.34 GB/s | 11.22 GB/s | 515.47 MB/s | __21.8×__ |
-| Japanese+English | score | 1.19 MB/s | 2.81 MB/s | 2.90 MB/s | 0.97× |
-| Japanese+English | train | 372 KB/s | 919 KB/s | 701 KB/s | __1.31×__ |
+| corpus | lane | rust portable | rust + accelerate | PyTorch CPU | accel / py | portable / py |
+| --- | --- | --- | --- | --- | --- | --- |
+| Python code | pack | 14.37 GB/s | 14.29 GB/s | 921.60 MB/s | __15.5×__ | __15.6×__ |
+| Python code | score | 2.23 MB/s | 5.63 MB/s | 3.66 MB/s | __1.54×__ | 0.61× |
+| Python code | train | 675 KB/s | 1.38 MB/s | 892 KB/s | __1.55×__ | 0.76× |
+| Japanese+English | pack | 14.48 GB/s | 14.53 GB/s | 906.20 MB/s | __16.0×__ | __16.0×__ |
+| Japanese+English | score | 2.23 MB/s | 5.57 MB/s | 3.68 MB/s | __1.51×__ | 0.61× |
+| Japanese+English | train | 672 KB/s | 1.36 MB/s | 913 KB/s | __1.49×__ | 0.74× |
 
 __Why there is no whole-bench wall-clock chart:__ the bench's timed lanes
 include each side's TOKENIZER-BASELINE arm, and those are different
 tokenizers — Hugging Face `tokenizers` (native, fast) on the PyTorch side,
 this repo's dependency-free byte-level BPE on the Rust side. A whole-run
-total therefore mostly measures the baselines against each other (on this
-box ~23 of the Rust run's 29 s were its own BPE baseline lanes), not the
-pixel model. The like-for-like units are the per-lane table above and the
-demo run below — never the bench totals. Raw rows of that mixed measurement
-(labeled, not a head-to-head): [`bench/results.csv`](bench/results.csv).
+total therefore mostly measures the baselines against each other (in the
+earlier Apple M3 Max measurement, ~23 of the Rust run's 29 s were its own
+BPE baseline lanes), not the pixel model. The like-for-like units are the
+per-lane table above and the demo run below — never the bench totals. Raw
+rows of that mixed measurement (labeled, not a head-to-head):
+[`bench/results.csv`](bench/results.csv).
 
 The honest reading (per-lane):
 
-- __Packing is where the format wins__ — 20–22× over PyTorch CPU. The Rust
+- __Packing is where the format wins__ — 15–16× over PyTorch CPU. The Rust
   pack lane is pure input conversion (no model math), and byte-parallel
   packing is exactly what this format exists for.
-- __Model math needs the system BLAS.__ The hand-written NEON kernels win the
-  packing lane but lose the forward/backward to PyTorch's BLAS-backed CPU
-  kernels (portable score is 0.41–0.42×, train 0.53× of PyTorch). Flipping
-  `PIXEL_GEMM=accelerate` (Accelerate `cblas_sgemm` — the same BLAS PyTorch's
-  macOS wheels call) puts score at parity (0.97×) and train ahead
-  (1.28–1.31×, where PyTorch additionally pays its conversion step inside the
-  train lane). Both arms are shipped; pick per deployment: the portable path
-  for zero dependencies, `PIXEL_GEMM=accelerate` on macOS when model-math
-  throughput matters.
+- __Model math: the portable lane trades, Accelerate wins.__ The hand-written
+  NEON kernels dominate the packing lane but still trail PyTorch's BLAS-backed
+  CPU kernels on the model math (portable score is 0.61×, train 0.74–0.76× of
+  PyTorch). Flipping `PIXEL_GEMM=accelerate` (Accelerate `cblas_sgemm` — the
+  same BLAS PyTorch's macOS wheels call) puts BOTH lanes ahead: score
+  1.51–1.54×, train 1.49–1.55× (where PyTorch additionally pays its conversion
+  step inside the train lane). Both arms are shipped; pick per deployment:
+  the portable path for zero dependencies, `PIXEL_GEMM=accelerate` on macOS
+  when model-math throughput matters.
 - __Small print:__ medians across 3 process-level runs per arm (each run is
   the upstream 11-paired-round methodology; arms rotated per run so box-state
   drift hits all arms equally); separate processes share the box, not the
   allocator; `score` compares the port's prepacked forward+loss against
   upstream's `cached_score` lane (same semantics); PyTorch 2.15.0, Python
-  3.12.11, Apple M3 Max, threads 2. Box state during the window: AC power,
-  High Power Mode, load 3.2–4.5, ANE idle. For reference, upstream's own
+  3.12.15, Apple M5 Ultra, threads 2. Box state during the window: AC power,
+  automatic power mode, load 1.3–1.9, ANE idle (`PROVENANCE` lines in
+  `bench/h2h/bmo-20261213/provenance.txt`). For reference, upstream's own
   committed demo record (`benchmarks/results/omni2text.json`, Windows/Intel,
   torch 2.14 CPU) reports 8.66 s for the same 400-step demo — different
   silicon, so indicative only (see the demo head-to-head below).
@@ -195,7 +200,7 @@ The honest reading (per-lane):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="bench/chart-dark.svg">
-  <img alt="Median demo-training wall-clock and CPU seconds for PyTorch and the two pixel-omni-rs arms on an Apple M3 Max" src="bench/chart-light.svg">
+  <img alt="Median demo-training wall-clock and CPU seconds for PyTorch and the two pixel-omni-rs arms on an Apple M5 Ultra" src="bench/chart-light.svg">
 </picture>
 
 The model itself, whole-program: upstream's own `examples/omni_demo.py` run
@@ -203,16 +208,19 @@ __unmodified__ (seed 42, cpu, the script's own `torch.set_num_threads(2)`;
 the py bar is the script's `training_seconds` — the training loop only,
 excluding interpreter start and evals) against this port's `demo` (same 400
 steps, same task structure, timed whole under `/usr/bin/time`; 3 interleaved
-rounds, medians, Apple M3 Max). Reproduce: `bench/demo_time.sh <round>`.
+rounds, medians, Apple M5 Ultra, post-optimization-pass binaries). Reproduce:
+`bench/demo_time.sh <round>`.
 
 | arm | demo training (median) | vs PyTorch |
 | --- | --- | --- |
-| PyTorch 2.15.0 CPU (upstream script, unmodified) | 3.74 s | — |
-| pixel-omni-rs, NEON (default) | 2.38 s | __1.57×__ |
-| pixel-omni-rs, `PIXEL_GEMM=accelerate` | 0.94 s | __3.98×__ |
+| PyTorch 2.15.0 CPU (upstream script, unmodified) | 1.66 s | — |
+| pixel-omni-rs, NEON (default) | 0.93 s | __1.78×__ |
+| pixel-omni-rs, `PIXEL_GEMM=accelerate` | 0.58 s | __2.86×__ |
 
 (The same run on upstream's own committed Windows/Intel record is 8.66 s —
 different silicon, indicative only. Raw rows:
+[`bench/h2h/bmo-20261213/demo.csv`](bench/h2h/bmo-20261213/demo.csv); the
+earlier Apple M3 Max record (NEON 2.38 s, Accelerate 0.94 s):
 [`bench/demo_results.csv`](bench/demo_results.csv).)
 
 ## Run it

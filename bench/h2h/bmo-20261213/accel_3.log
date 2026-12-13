@@ -1,0 +1,15 @@
+threads 2 (THREADS), rounds 11
+upstream methodology: paired alternating rounds, medians; BPE training excluded
+
+── python (source 6144 B, target 384 B, vocab 590) ──
+   (BPE tokenizer fit excluded from timings: 0.01s)
+pack           pixel 14233424454 B/s   bpe   47653463 B/s   speedup 298.69x   pixel wins 11/11
+score          pixel    5641873 B/s   bpe      90668 B/s   speedup 62.23x   pixel wins 11/11
+train          pixel    1368362 B/s   bpe      57098 B/s   speedup 23.96x   pixel wins 11/11
+
+── ja_en (source 6141 B, target 379 B, vocab 323) ──
+   (BPE tokenizer fit excluded from timings: 0.00s)
+pack           pixel 14534911243 B/s   bpe   50393547 B/s   speedup 288.43x   pixel wins 11/11
+score          pixel    5519869 B/s   bpe      56037 B/s   speedup 98.50x   pixel wins 11/11
+train          pixel    1359454 B/s   bpe      34181 B/s   speedup 39.77x   pixel wins 11/11
+

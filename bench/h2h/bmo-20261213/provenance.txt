@@ -1,0 +1,4 @@
+PROVENANCE: power=AC Power load=1.26 swap=18891.88M canary=skipped powermode=0(auto) ane=ok
+✓ preflight PASSED — quote the PROVENANCE line in the bench record
+PROVENANCE: power=AC Power load=1.91 swap=18891.88M canary=skipped powermode=0(auto) ane=ok
+✓ preflight PASSED — quote the PROVENANCE line in the bench record
