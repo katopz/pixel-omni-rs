@@ -17,17 +17,18 @@
 # backend). Stdout is deliberately NOT compared whole — it carries
 # training_seconds timing digits, which differ every rep by construction.
 #
-# Usage: bench/opt_ab.sh <out-dir>   (binaries via env; defaults beside it)
+# Usage: bench/opt_ab.sh <out-dir>   (binaries via env; default = the
+# script's own directory, so a shipped copy finds its bins beside it)
 set -eu
-cd "$(dirname "$0")/.." 2>/dev/null || true
+script_dir=$(cd "$(dirname "$0")" && pwd)
 out="${1:-.}"
 mkdir -p "$out"
 bench_csv="$out/opt_ab_bench.csv"
 demo_csv="$out/opt_ab_demo.csv"
 log="$out/opt_ab.log"
 
-base_bin="${POM_BASE_BIN:-$out/pixel-omni-base}"
-new_bin="${POM_NEW_BIN:-$out/pixel-omni-new}"
+base_bin="${POM_BASE_BIN:-$script_dir/pixel-omni-base}"
+new_bin="${POM_NEW_BIN:-$script_dir/pixel-omni-new}"
 [ -x "$base_bin" ] || { echo "missing base bin: $base_bin" >&2; exit 2; }
 [ -x "$new_bin" ] || { echo "missing new bin: $new_bin" >&2; exit 2; }
 
