@@ -25,6 +25,26 @@ combination of text, images, audio and video, without a tokenizer."
 >   [`9c9b829`](https://github.com/Summer110622/Pixel/tree/9c9b829eb6038a87214d5cbe49c6b611c8af6744),
 >   the commit PixelOmni's README links.
 
+## Upstream tracking
+
+The port is FROZEN (banner above): upstream moves do not auto-propagate. The
+housekeeping lane compares the pin against the live upstream HEAD
+(`git ls-remote <upstream-url> HEAD`); on drift, verify the delta through the
+engine extraction lane (riir-ai Proposal 067 Part C; runtime twin
+`riir-infer-bytepatch`) — never edit this port to chase upstream.
+
+- upstream-url: https://github.com/Summer110622/PixelOmni
+- upstream-pin: `1225dbc46c7eac3d90ff350068cb09e8925e528c` — the upstream commit
+  the port reproduces (its decoder is Pixel @
+  `9c9b829eb6038a87214d5cbe49c6b611c8af6744`)
+- upstream-checked: `1225dbc46c7eac3d90ff350068cb09e8925e528c` on 2026-12-19 —
+  no drift (pin == live HEAD)
+- port-freeze: `842a650` (banner `9c5a786`) — model code + training semantics
+  frozen; bench/measurement commits may still land
+- derived consumers: `riir-infer` → `riir-infer-bytepatch` (bit-parity goldens
+  recorded at this freeze) · `riir-train` → the byte-patch trainer (via the
+  runtime crate) · katgpt-rs bench 1008 + Research 710 (the omni rows)
+
 ## At a glance
 
 | | |
